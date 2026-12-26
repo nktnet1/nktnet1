@@ -19,7 +19,8 @@
         "useArrowFunction": "error"
       },
       "nursery": {
-        "noFloatingPromises": "error"
+        "noFloatingPromises": "error",
+        "useTailwindVariablesShorthand": "error"
       },
       "preset": "recommended",
       "style": {

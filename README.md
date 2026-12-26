@@ -55,92 +55,110 @@ Interactive view: <https://nktnet1.github.io/nktnet1/>
 </details>
 
 <details>
-<summary>Issues and discussions (138 issues, 51 discussions)</summary>
+<summary>Issues (138)</summary>
 
-| Repository                                                                                                                          | Issues | Discussions |
-| :---------------------------------------------------------------------------------------------------------------------------------- | -----: | ----------: |
-| [fuma-nama/fumadocs](https://github.com/fuma-nama/fumadocs)                                                                         |     10 |          19 |
-| [Dokploy/dokploy](https://github.com/Dokploy/dokploy)                                                                               |     13 |           6 |
-| [libredb/libredb-studio](https://github.com/libredb/libredb-studio)                                                                 |     17 |           2 |
-| [BinTianqi/OwnDroid](https://github.com/BinTianqi/OwnDroid)                                                                         |      2 |           6 |
-| [ente/ente](https://github.com/ente/ente)                                                                                           |      5 |           1 |
-| [gotenberg/gotenberg](https://github.com/gotenberg/gotenberg)                                                                       |      3 |           3 |
-| [hyprwm/Hyprland](https://github.com/hyprwm/Hyprland)                                                                               |      5 |           1 |
-| [zoom/rivet-javascript](https://github.com/zoom/rivet-javascript)                                                                   |      5 |           0 |
-| [coollabsio/coolify](https://github.com/coollabsio/coolify)                                                                         |      4 |           0 |
-| [airbytehq/airbyte](https://github.com/airbytehq/airbyte)                                                                           |      2 |           1 |
-| [TanStack/router](https://github.com/TanStack/router)                                                                               |      2 |           1 |
-| [better-auth/better-auth](https://github.com/better-auth/better-auth)                                                               |      1 |           1 |
-| [danielkrainas/node-netstat](https://github.com/danielkrainas/node-netstat)                                                         |      2 |           0 |
-| [httptoolkit/esm](https://github.com/httptoolkit/esm)                                                                               |      2 |           0 |
-| [iamr0s/Dhizuku-API](https://github.com/iamr0s/Dhizuku-API)                                                                         |      2 |           0 |
-| [JakeStanger/ironbar](https://github.com/JakeStanger/ironbar)                                                                       |      0 |           2 |
-| [JCMais/node-libcurl](https://github.com/JCMais/node-libcurl)                                                                       |      2 |           0 |
-| [jsforce/jsforce](https://github.com/jsforce/jsforce)                                                                               |      2 |           0 |
-| [nicoespeon/zod-v3-to-v4](https://github.com/nicoespeon/zod-v3-to-v4)                                                               |      2 |           0 |
-| [Prateek-squadron/hyprconf2lua](https://github.com/Prateek-squadron/hyprconf2lua)                                                   |      2 |           0 |
-| [zen-browser/desktop](https://github.com/zen-browser/desktop)                                                                       |      2 |           0 |
-| [acornjs/acorn](https://github.com/acornjs/acorn)                                                                                   |      1 |           0 |
-| [ALEX5402/NewBlackbox](https://github.com/ALEX5402/NewBlackbox)                                                                     |      1 |           0 |
-| [amancevice/docker-superset](https://github.com/amancevice/docker-superset)                                                         |      1 |           0 |
-| [amnezia-vpn/amnezia-client](https://github.com/amnezia-vpn/amnezia-client)                                                         |      1 |           0 |
-| [apache/superset](https://github.com/apache/superset)                                                                               |      1 |           0 |
-| [apify/crawlee](https://github.com/apify/crawlee)                                                                                   |      1 |           0 |
-| [atlassian/pragmatic-drag-and-drop](https://github.com/atlassian/pragmatic-drag-and-drop)                                           |      1 |           0 |
-| [better-auth/better-fetch](https://github.com/better-auth/better-fetch)                                                             |      0 |           1 |
-| [bibekg/react-schedule-selector](https://github.com/bibekg/react-schedule-selector)                                                 |      1 |           0 |
-| [biomejs/biome](https://github.com/biomejs/biome)                                                                                   |      1 |           0 |
-| [caprover/caprover](https://github.com/caprover/caprover)                                                                           |      0 |           1 |
-| [COMP1511UNSW/dcc](https://github.com/COMP1511UNSW/dcc)                                                                             |      1 |           0 |
-| [DevinoSolutions/dokploy-community](https://github.com/DevinoSolutions/dokploy-community)                                           |      1 |           0 |
-| [Dokploy/templates](https://github.com/Dokploy/templates)                                                                           |      1 |           0 |
-| [Droid-ify/client](https://github.com/Droid-ify/client)                                                                             |      1 |           0 |
-| [e18e/module-replacements](https://github.com/e18e/module-replacements)                                                             |      1 |           0 |
-| [electron/electron](https://github.com/electron/electron)                                                                           |      1 |           0 |
-| [emilkowalski/sonner](https://github.com/emilkowalski/sonner)                                                                       |      1 |           0 |
-| [forcedotcom/SFDX-Data-Move-Utility](https://github.com/forcedotcom/SFDX-Data-Move-Utility)                                         |      1 |           0 |
-| [googlesamples/android-testdpc](https://github.com/googlesamples/android-testdpc)                                                   |      1 |           0 |
-| [Gustash/Hyprshot](https://github.com/Gustash/Hyprshot)                                                                             |      1 |           0 |
-| [hyprwm/aquamarine](https://github.com/hyprwm/aquamarine)                                                                           |      1 |           0 |
-| [hyprwm/hyprlock](https://github.com/hyprwm/hyprlock)                                                                               |      1 |           0 |
-| [hyprwm/hyprpicker](https://github.com/hyprwm/hyprpicker)                                                                           |      1 |           0 |
-| [InteractionDesignFoundation/add-event-to-calendar-docs](https://github.com/InteractionDesignFoundation/add-event-to-calendar-docs) |      0 |           1 |
-| [jfromaniello/url-join](https://github.com/jfromaniello/url-join)                                                                   |      1 |           0 |
-| [jonstuebe/date-fns-holiday-us](https://github.com/jonstuebe/date-fns-holiday-us)                                                   |      1 |           0 |
-| [lucide-icons/lucide](https://github.com/lucide-icons/lucide)                                                                       |      1 |           0 |
-| [lukethacoder/lwc-garden](https://github.com/lukethacoder/lwc-garden)                                                               |      0 |           1 |
-| [MM2-0/Kvaesitso](https://github.com/MM2-0/Kvaesitso)                                                                               |      1 |           0 |
-| [nanogiants/nestjs-swagger-api-exception-decorator](https://github.com/nanogiants/nestjs-swagger-api-exception-decorator)           |      1 |           0 |
-| [nestjs/bull](https://github.com/nestjs/bull)                                                                                       |      1 |           0 |
-| [nitrojs/nitro](https://github.com/nitrojs/nitro)                                                                                   |      1 |           0 |
-| [okikio/bundlejs](https://github.com/okikio/bundlejs)                                                                               |      1 |           0 |
-| [onetimesecret/onetimesecret](https://github.com/onetimesecret/onetimesecret)                                                       |      1 |           0 |
-| [OptimalBits/bull](https://github.com/OptimalBits/bull)                                                                             |      1 |           0 |
-| [oramasearch/orama](https://github.com/oramasearch/orama)                                                                           |      1 |           0 |
-| [pastelsky/bundlephobia](https://github.com/pastelsky/bundlephobia)                                                                 |      1 |           0 |
-| [PeerDB-io/peerdb](https://github.com/PeerDB-io/peerdb)                                                                             |      0 |           1 |
-| [philc/vimium](https://github.com/philc/vimium)                                                                                     |      1 |           0 |
-| [pozil/pub-sub-api-node-client](https://github.com/pozil/pub-sub-api-node-client)                                                   |      1 |           0 |
-| [pretalx/pretalx](https://github.com/pretalx/pretalx)                                                                               |      0 |           1 |
-| [pretalx/pretalx-docker](https://github.com/pretalx/pretalx-docker)                                                                 |      1 |           0 |
-| [ryu1kn/csv-writer](https://github.com/ryu1kn/csv-writer)                                                                           |      1 |           0 |
-| [sagebind/curl-rust](https://github.com/sagebind/curl-rust)                                                                         |      1 |           0 |
-| [samuelmeuli/action-electron-builder](https://github.com/samuelmeuli/action-electron-builder)                                       |      1 |           0 |
-| [SFDO-Community/declarative-lookup-rollup-summaries](https://github.com/SFDO-Community/declarative-lookup-rollup-summaries)         |      0 |           1 |
-| [SgtSilvio/android-retrofix](https://github.com/SgtSilvio/android-retrofix)                                                         |      1 |           0 |
-| [shub39/Grit](https://github.com/shub39/Grit)                                                                                       |      1 |           0 |
-| [sindresorhus/file-type](https://github.com/sindresorhus/file-type)                                                                 |      1 |           0 |
-| [Stirling-Tools/Stirling-PDF](https://github.com/Stirling-Tools/Stirling-PDF)                                                       |      1 |           0 |
-| [styfle/packagephobia](https://github.com/styfle/packagephobia)                                                                     |      1 |           0 |
-| [taskforcesh/bullmq](https://github.com/taskforcesh/bullmq)                                                                         |      1 |           0 |
-| [theoephraim/node-google-spreadsheet](https://github.com/theoephraim/node-google-spreadsheet)                                       |      1 |           0 |
-| [typedoc2md/typedoc-plugin-markdown](https://github.com/typedoc2md/typedoc-plugin-markdown)                                         |      0 |           1 |
-| [umami-software/shiso](https://github.com/umami-software/shiso)                                                                     |      1 |           0 |
-| [vercel/serve](https://github.com/vercel/serve)                                                                                     |      1 |           0 |
-| [vercel/vercel](https://github.com/vercel/vercel)                                                                                   |      1 |           0 |
-| [x86pup/conduwuit](https://github.com/x86pup/conduwuit)                                                                             |      1 |           0 |
-| [xabd/PrivacyScanner](https://github.com/xabd/PrivacyScanner)                                                                       |      1 |           0 |
-| [zapstore/zapstore](https://github.com/zapstore/zapstore)                                                                           |      1 |           0 |
+| Repository                                                                                                                |                                                                                                         Issues |
+| :------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------: |
+| [libredb/libredb-studio](https://github.com/libredb/libredb-studio)                                                       |                           [17](https://github.com/libredb/libredb-studio/issues?q=is%3Aissue+author%3Anktnet1) |
+| [Dokploy/dokploy](https://github.com/Dokploy/dokploy)                                                                     |                                  [13](https://github.com/Dokploy/dokploy/issues?q=is%3Aissue+author%3Anktnet1) |
+| [fuma-nama/fumadocs](https://github.com/fuma-nama/fumadocs)                                                               |                               [10](https://github.com/fuma-nama/fumadocs/issues?q=is%3Aissue+author%3Anktnet1) |
+| [ente/ente](https://github.com/ente/ente)                                                                                 |                                         [5](https://github.com/ente/ente/issues?q=is%3Aissue+author%3Anktnet1) |
+| [hyprwm/Hyprland](https://github.com/hyprwm/Hyprland)                                                                     |                                   [5](https://github.com/hyprwm/Hyprland/issues?q=is%3Aissue+author%3Anktnet1) |
+| [zoom/rivet-javascript](https://github.com/zoom/rivet-javascript)                                                         |                             [5](https://github.com/zoom/rivet-javascript/issues?q=is%3Aissue+author%3Anktnet1) |
+| [coollabsio/coolify](https://github.com/coollabsio/coolify)                                                               |                                [4](https://github.com/coollabsio/coolify/issues?q=is%3Aissue+author%3Anktnet1) |
+| [gotenberg/gotenberg](https://github.com/gotenberg/gotenberg)                                                             |                               [3](https://github.com/gotenberg/gotenberg/issues?q=is%3Aissue+author%3Anktnet1) |
+| [airbytehq/airbyte](https://github.com/airbytehq/airbyte)                                                                 |                                 [2](https://github.com/airbytehq/airbyte/issues?q=is%3Aissue+author%3Anktnet1) |
+| [BinTianqi/OwnDroid](https://github.com/BinTianqi/OwnDroid)                                                               |                                [2](https://github.com/BinTianqi/OwnDroid/issues?q=is%3Aissue+author%3Anktnet1) |
+| [danielkrainas/node-netstat](https://github.com/danielkrainas/node-netstat)                                               |                        [2](https://github.com/danielkrainas/node-netstat/issues?q=is%3Aissue+author%3Anktnet1) |
+| [httptoolkit/esm](https://github.com/httptoolkit/esm)                                                                     |                                   [2](https://github.com/httptoolkit/esm/issues?q=is%3Aissue+author%3Anktnet1) |
+| [iamr0s/Dhizuku-API](https://github.com/iamr0s/Dhizuku-API)                                                               |                                [2](https://github.com/iamr0s/Dhizuku-API/issues?q=is%3Aissue+author%3Anktnet1) |
+| [JCMais/node-libcurl](https://github.com/JCMais/node-libcurl)                                                             |                               [2](https://github.com/JCMais/node-libcurl/issues?q=is%3Aissue+author%3Anktnet1) |
+| [jsforce/jsforce](https://github.com/jsforce/jsforce)                                                                     |                                   [2](https://github.com/jsforce/jsforce/issues?q=is%3Aissue+author%3Anktnet1) |
+| [nicoespeon/zod-v3-to-v4](https://github.com/nicoespeon/zod-v3-to-v4)                                                     |                           [2](https://github.com/nicoespeon/zod-v3-to-v4/issues?q=is%3Aissue+author%3Anktnet1) |
+| [Prateek-squadron/hyprconf2lua](https://github.com/Prateek-squadron/hyprconf2lua)                                         |                     [2](https://github.com/Prateek-squadron/hyprconf2lua/issues?q=is%3Aissue+author%3Anktnet1) |
+| [TanStack/router](https://github.com/TanStack/router)                                                                     |                                   [2](https://github.com/TanStack/router/issues?q=is%3Aissue+author%3Anktnet1) |
+| [zen-browser/desktop](https://github.com/zen-browser/desktop)                                                             |                               [2](https://github.com/zen-browser/desktop/issues?q=is%3Aissue+author%3Anktnet1) |
+| [acornjs/acorn](https://github.com/acornjs/acorn)                                                                         |                                     [1](https://github.com/acornjs/acorn/issues?q=is%3Aissue+author%3Anktnet1) |
+| [ALEX5402/NewBlackbox](https://github.com/ALEX5402/NewBlackbox)                                                           |                              [1](https://github.com/ALEX5402/NewBlackbox/issues?q=is%3Aissue+author%3Anktnet1) |
+| [amancevice/docker-superset](https://github.com/amancevice/docker-superset)                                               |                        [1](https://github.com/amancevice/docker-superset/issues?q=is%3Aissue+author%3Anktnet1) |
+| [amnezia-vpn/amnezia-client](https://github.com/amnezia-vpn/amnezia-client)                                               |                        [1](https://github.com/amnezia-vpn/amnezia-client/issues?q=is%3Aissue+author%3Anktnet1) |
+| [apache/superset](https://github.com/apache/superset)                                                                     |                                   [1](https://github.com/apache/superset/issues?q=is%3Aissue+author%3Anktnet1) |
+| [apify/crawlee](https://github.com/apify/crawlee)                                                                         |                                     [1](https://github.com/apify/crawlee/issues?q=is%3Aissue+author%3Anktnet1) |
+| [atlassian/pragmatic-drag-and-drop](https://github.com/atlassian/pragmatic-drag-and-drop)                                 |                 [1](https://github.com/atlassian/pragmatic-drag-and-drop/issues?q=is%3Aissue+author%3Anktnet1) |
+| [better-auth/better-auth](https://github.com/better-auth/better-auth)                                                     |                           [1](https://github.com/better-auth/better-auth/issues?q=is%3Aissue+author%3Anktnet1) |
+| [bibekg/react-schedule-selector](https://github.com/bibekg/react-schedule-selector)                                       |                    [1](https://github.com/bibekg/react-schedule-selector/issues?q=is%3Aissue+author%3Anktnet1) |
+| [biomejs/biome](https://github.com/biomejs/biome)                                                                         |                                     [1](https://github.com/biomejs/biome/issues?q=is%3Aissue+author%3Anktnet1) |
+| [COMP1511UNSW/dcc](https://github.com/COMP1511UNSW/dcc)                                                                   |                                  [1](https://github.com/COMP1511UNSW/dcc/issues?q=is%3Aissue+author%3Anktnet1) |
+| [DevinoSolutions/dokploy-community](https://github.com/DevinoSolutions/dokploy-community)                                 |                 [1](https://github.com/DevinoSolutions/dokploy-community/issues?q=is%3Aissue+author%3Anktnet1) |
+| [Dokploy/templates](https://github.com/Dokploy/templates)                                                                 |                                 [1](https://github.com/Dokploy/templates/issues?q=is%3Aissue+author%3Anktnet1) |
+| [Droid-ify/client](https://github.com/Droid-ify/client)                                                                   |                                  [1](https://github.com/Droid-ify/client/issues?q=is%3Aissue+author%3Anktnet1) |
+| [e18e/module-replacements](https://github.com/e18e/module-replacements)                                                   |                          [1](https://github.com/e18e/module-replacements/issues?q=is%3Aissue+author%3Anktnet1) |
+| [electron/electron](https://github.com/electron/electron)                                                                 |                                 [1](https://github.com/electron/electron/issues?q=is%3Aissue+author%3Anktnet1) |
+| [emilkowalski/sonner](https://github.com/emilkowalski/sonner)                                                             |                               [1](https://github.com/emilkowalski/sonner/issues?q=is%3Aissue+author%3Anktnet1) |
+| [forcedotcom/SFDX-Data-Move-Utility](https://github.com/forcedotcom/SFDX-Data-Move-Utility)                               |                [1](https://github.com/forcedotcom/SFDX-Data-Move-Utility/issues?q=is%3Aissue+author%3Anktnet1) |
+| [googlesamples/android-testdpc](https://github.com/googlesamples/android-testdpc)                                         |                     [1](https://github.com/googlesamples/android-testdpc/issues?q=is%3Aissue+author%3Anktnet1) |
+| [Gustash/Hyprshot](https://github.com/Gustash/Hyprshot)                                                                   |                                  [1](https://github.com/Gustash/Hyprshot/issues?q=is%3Aissue+author%3Anktnet1) |
+| [hyprwm/aquamarine](https://github.com/hyprwm/aquamarine)                                                                 |                                 [1](https://github.com/hyprwm/aquamarine/issues?q=is%3Aissue+author%3Anktnet1) |
+| [hyprwm/hyprlock](https://github.com/hyprwm/hyprlock)                                                                     |                                   [1](https://github.com/hyprwm/hyprlock/issues?q=is%3Aissue+author%3Anktnet1) |
+| [hyprwm/hyprpicker](https://github.com/hyprwm/hyprpicker)                                                                 |                                 [1](https://github.com/hyprwm/hyprpicker/issues?q=is%3Aissue+author%3Anktnet1) |
+| [jfromaniello/url-join](https://github.com/jfromaniello/url-join)                                                         |                             [1](https://github.com/jfromaniello/url-join/issues?q=is%3Aissue+author%3Anktnet1) |
+| [jonstuebe/date-fns-holiday-us](https://github.com/jonstuebe/date-fns-holiday-us)                                         |                     [1](https://github.com/jonstuebe/date-fns-holiday-us/issues?q=is%3Aissue+author%3Anktnet1) |
+| [lucide-icons/lucide](https://github.com/lucide-icons/lucide)                                                             |                               [1](https://github.com/lucide-icons/lucide/issues?q=is%3Aissue+author%3Anktnet1) |
+| [MM2-0/Kvaesitso](https://github.com/MM2-0/Kvaesitso)                                                                     |                                   [1](https://github.com/MM2-0/Kvaesitso/issues?q=is%3Aissue+author%3Anktnet1) |
+| [nanogiants/nestjs-swagger-api-exception-decorator](https://github.com/nanogiants/nestjs-swagger-api-exception-decorator) | [1](https://github.com/nanogiants/nestjs-swagger-api-exception-decorator/issues?q=is%3Aissue+author%3Anktnet1) |
+| [nestjs/bull](https://github.com/nestjs/bull)                                                                             |                                       [1](https://github.com/nestjs/bull/issues?q=is%3Aissue+author%3Anktnet1) |
+| [nitrojs/nitro](https://github.com/nitrojs/nitro)                                                                         |                                     [1](https://github.com/nitrojs/nitro/issues?q=is%3Aissue+author%3Anktnet1) |
+| [okikio/bundlejs](https://github.com/okikio/bundlejs)                                                                     |                                   [1](https://github.com/okikio/bundlejs/issues?q=is%3Aissue+author%3Anktnet1) |
+| [onetimesecret/onetimesecret](https://github.com/onetimesecret/onetimesecret)                                             |                       [1](https://github.com/onetimesecret/onetimesecret/issues?q=is%3Aissue+author%3Anktnet1) |
+| [OptimalBits/bull](https://github.com/OptimalBits/bull)                                                                   |                                  [1](https://github.com/OptimalBits/bull/issues?q=is%3Aissue+author%3Anktnet1) |
+| [oramasearch/orama](https://github.com/oramasearch/orama)                                                                 |                                 [1](https://github.com/oramasearch/orama/issues?q=is%3Aissue+author%3Anktnet1) |
+| [pastelsky/bundlephobia](https://github.com/pastelsky/bundlephobia)                                                       |                            [1](https://github.com/pastelsky/bundlephobia/issues?q=is%3Aissue+author%3Anktnet1) |
+| [philc/vimium](https://github.com/philc/vimium)                                                                           |                                      [1](https://github.com/philc/vimium/issues?q=is%3Aissue+author%3Anktnet1) |
+| [pozil/pub-sub-api-node-client](https://github.com/pozil/pub-sub-api-node-client)                                         |                     [1](https://github.com/pozil/pub-sub-api-node-client/issues?q=is%3Aissue+author%3Anktnet1) |
+| [pretalx/pretalx-docker](https://github.com/pretalx/pretalx-docker)                                                       |                            [1](https://github.com/pretalx/pretalx-docker/issues?q=is%3Aissue+author%3Anktnet1) |
+| [ryu1kn/csv-writer](https://github.com/ryu1kn/csv-writer)                                                                 |                                 [1](https://github.com/ryu1kn/csv-writer/issues?q=is%3Aissue+author%3Anktnet1) |
+| [sagebind/curl-rust](https://github.com/sagebind/curl-rust)                                                               |                                [1](https://github.com/sagebind/curl-rust/issues?q=is%3Aissue+author%3Anktnet1) |
+| [samuelmeuli/action-electron-builder](https://github.com/samuelmeuli/action-electron-builder)                             |               [1](https://github.com/samuelmeuli/action-electron-builder/issues?q=is%3Aissue+author%3Anktnet1) |
+| [SgtSilvio/android-retrofix](https://github.com/SgtSilvio/android-retrofix)                                               |                        [1](https://github.com/SgtSilvio/android-retrofix/issues?q=is%3Aissue+author%3Anktnet1) |
+| [shub39/Grit](https://github.com/shub39/Grit)                                                                             |                                       [1](https://github.com/shub39/Grit/issues?q=is%3Aissue+author%3Anktnet1) |
+| [sindresorhus/file-type](https://github.com/sindresorhus/file-type)                                                       |                            [1](https://github.com/sindresorhus/file-type/issues?q=is%3Aissue+author%3Anktnet1) |
+| [Stirling-Tools/Stirling-PDF](https://github.com/Stirling-Tools/Stirling-PDF)                                             |                       [1](https://github.com/Stirling-Tools/Stirling-PDF/issues?q=is%3Aissue+author%3Anktnet1) |
+| [styfle/packagephobia](https://github.com/styfle/packagephobia)                                                           |                              [1](https://github.com/styfle/packagephobia/issues?q=is%3Aissue+author%3Anktnet1) |
+| [taskforcesh/bullmq](https://github.com/taskforcesh/bullmq)                                                               |                                [1](https://github.com/taskforcesh/bullmq/issues?q=is%3Aissue+author%3Anktnet1) |
+| [theoephraim/node-google-spreadsheet](https://github.com/theoephraim/node-google-spreadsheet)                             |               [1](https://github.com/theoephraim/node-google-spreadsheet/issues?q=is%3Aissue+author%3Anktnet1) |
+| [umami-software/shiso](https://github.com/umami-software/shiso)                                                           |                              [1](https://github.com/umami-software/shiso/issues?q=is%3Aissue+author%3Anktnet1) |
+| [vercel/serve](https://github.com/vercel/serve)                                                                           |                                      [1](https://github.com/vercel/serve/issues?q=is%3Aissue+author%3Anktnet1) |
+| [vercel/vercel](https://github.com/vercel/vercel)                                                                         |                                     [1](https://github.com/vercel/vercel/issues?q=is%3Aissue+author%3Anktnet1) |
+| [x86pup/conduwuit](https://github.com/x86pup/conduwuit)                                                                   |                                  [1](https://github.com/x86pup/conduwuit/issues?q=is%3Aissue+author%3Anktnet1) |
+| [xabd/PrivacyScanner](https://github.com/xabd/PrivacyScanner)                                                             |                               [1](https://github.com/xabd/PrivacyScanner/issues?q=is%3Aissue+author%3Anktnet1) |
+| [zapstore/zapstore](https://github.com/zapstore/zapstore)                                                                 |                                 [1](https://github.com/zapstore/zapstore/issues?q=is%3Aissue+author%3Anktnet1) |
+
+</details>
+
+<details>
+<summary>Discussions (51)</summary>
+
+| Repository                                                                                                                          |                                                                                                               Discussions |
+| :---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------: |
+| [fuma-nama/fumadocs](https://github.com/fuma-nama/fumadocs)                                                                         |                                    [19](https://github.com/fuma-nama/fumadocs/discussions?discussions_q=author%3Anktnet1) |
+| [BinTianqi/OwnDroid](https://github.com/BinTianqi/OwnDroid)                                                                         |                                     [6](https://github.com/BinTianqi/OwnDroid/discussions?discussions_q=author%3Anktnet1) |
+| [Dokploy/dokploy](https://github.com/Dokploy/dokploy)                                                                               |                                        [6](https://github.com/Dokploy/dokploy/discussions?discussions_q=author%3Anktnet1) |
+| [gotenberg/gotenberg](https://github.com/gotenberg/gotenberg)                                                                       |                                    [3](https://github.com/gotenberg/gotenberg/discussions?discussions_q=author%3Anktnet1) |
+| [JakeStanger/ironbar](https://github.com/JakeStanger/ironbar)                                                                       |                                    [2](https://github.com/JakeStanger/ironbar/discussions?discussions_q=author%3Anktnet1) |
+| [libredb/libredb-studio](https://github.com/libredb/libredb-studio)                                                                 |                                 [2](https://github.com/libredb/libredb-studio/discussions?discussions_q=author%3Anktnet1) |
+| [airbytehq/airbyte](https://github.com/airbytehq/airbyte)                                                                           |                                      [1](https://github.com/airbytehq/airbyte/discussions?discussions_q=author%3Anktnet1) |
+| [better-auth/better-auth](https://github.com/better-auth/better-auth)                                                               |                                [1](https://github.com/better-auth/better-auth/discussions?discussions_q=author%3Anktnet1) |
+| [better-auth/better-fetch](https://github.com/better-auth/better-fetch)                                                             |                               [1](https://github.com/better-auth/better-fetch/discussions?discussions_q=author%3Anktnet1) |
+| [caprover/caprover](https://github.com/caprover/caprover)                                                                           |                                      [1](https://github.com/caprover/caprover/discussions?discussions_q=author%3Anktnet1) |
+| [ente/ente](https://github.com/ente/ente)                                                                                           |                                              [1](https://github.com/ente/ente/discussions?discussions_q=author%3Anktnet1) |
+| [hyprwm/Hyprland](https://github.com/hyprwm/Hyprland)                                                                               |                                        [1](https://github.com/hyprwm/Hyprland/discussions?discussions_q=author%3Anktnet1) |
+| [InteractionDesignFoundation/add-event-to-calendar-docs](https://github.com/InteractionDesignFoundation/add-event-to-calendar-docs) | [1](https://github.com/InteractionDesignFoundation/add-event-to-calendar-docs/discussions?discussions_q=author%3Anktnet1) |
+| [lukethacoder/lwc-garden](https://github.com/lukethacoder/lwc-garden)                                                               |                                [1](https://github.com/lukethacoder/lwc-garden/discussions?discussions_q=author%3Anktnet1) |
+| [PeerDB-io/peerdb](https://github.com/PeerDB-io/peerdb)                                                                             |                                       [1](https://github.com/PeerDB-io/peerdb/discussions?discussions_q=author%3Anktnet1) |
+| [pretalx/pretalx](https://github.com/pretalx/pretalx)                                                                               |                                        [1](https://github.com/pretalx/pretalx/discussions?discussions_q=author%3Anktnet1) |
+| [SFDO-Community/declarative-lookup-rollup-summaries](https://github.com/SFDO-Community/declarative-lookup-rollup-summaries)         |     [1](https://github.com/SFDO-Community/declarative-lookup-rollup-summaries/discussions?discussions_q=author%3Anktnet1) |
+| [TanStack/router](https://github.com/TanStack/router)                                                                               |                                        [1](https://github.com/TanStack/router/discussions?discussions_q=author%3Anktnet1) |
+| [typedoc2md/typedoc-plugin-markdown](https://github.com/typedoc2md/typedoc-plugin-markdown)                                         |                     [1](https://github.com/typedoc2md/typedoc-plugin-markdown/discussions?discussions_q=author%3Anktnet1) |
 
 </details>
 <!-- contributions:end -->

@@ -61,7 +61,7 @@ export const MenuContent = ({
       align="end"
       collisionPadding={12}
       className={cn(
-        "z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-36 overflow-y-auto rounded-md border border-line bg-panel p-1 text-ink shadow-lg",
+        "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-36 overflow-y-auto rounded-md border border-line bg-panel p-1 text-ink shadow-lg",
         className,
       )}
       {...props}
