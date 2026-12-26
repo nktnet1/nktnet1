@@ -365,18 +365,15 @@ describe("render", () => {
     );
   });
 
-  it("renders the configured interactive view URL between the summary and table", () => {
+  it("renders the configured interactive view URL above all contribution headings", () => {
     const items = [{ repository: repository("other/repo"), numbers: [1] }];
     const pagesUrl = "https://nktnet1.github.io/nktnet1/";
     const original = render(config(), items);
     expect(render(config({ pagesUrl }), items)).toBe(
-      original.replace(
-        "\n\n| Repository",
-        `\n\nInteractive view: <${pagesUrl}>\n\n| Repository`,
-      ),
+      `Interactive view: <${pagesUrl}>\n\n${original}`,
     );
     expect(render(config({ pagesUrl }), [])).toBe(
-      `### Pull Requests\n\n*No matching public merged pull requests.*\n\nInteractive view: <${pagesUrl}>`,
+      `Interactive view: <${pagesUrl}>\n\n### Pull Requests\n\n*No matching public merged pull requests.*`,
     );
   });
 
@@ -641,6 +638,10 @@ describe("render", () => {
     const prOnly = render(settings, items);
     expect(render(settings, items, activity)).toBe(
       `${prOnly}\n\n${issues}\n\n${discussions}`,
+    );
+    const pagesUrl = "https://nktnet1.github.io/nktnet1/";
+    expect(render({ ...settings, pagesUrl }, [], activity)).toBe(
+      `Interactive view: <${pagesUrl}>\n\n### Pull Requests\n\n*No matching public merged pull requests.*\n\n${issues}\n\n${discussions}`,
     );
     expect(render(settings, items, [])).toBe(prOnly);
     expect(render(settings, [], activity)).toBe(

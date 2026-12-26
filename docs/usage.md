@@ -120,7 +120,7 @@ defaults shown below. The names in the lists are examples. The checked-in
 | Key                         | Meaning                                                                                                                                                                                                                     |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `username`                  | GitHub login whose merged PRs are searched; repositories it owns are always excluded.                                                                                                                                       |
-| `pagesUrl`                  | Optional absolute HTTP(S) URL for the interactive view link above the generated table.                                                                                                                                      |
+| `pagesUrl`                  | Optional absolute HTTP(S) URL for the interactive view link above all contribution headings.                                                                                                                                |
 | `excludeRepositories`       | Exact `owner/repo` names to exclude, case-insensitive.                                                                                                                                                                      |
 | `excludeOwners`             | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown.                                                                                       |
 | `minimumStars`              | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                                                                                                              |
@@ -157,9 +157,10 @@ The generator does not attempt to infer the type of contribution or ownership
 of projects mentioned within PRs. Small test and bug-report repositories are
 left to the star threshold rather than listed individually.
 
-The profile shows a total repository and merged PR count, an interactive view
-link when `pagesUrl` is configured, and a compact Markdown table with repository
-links, linked merged PR counts, dynamic star badges and primary-language badges
+The profile shows an interactive view link above all contribution headings when
+`pagesUrl` is configured. The Pull Requests section shows a total repository and
+merged PR count, and a compact Markdown table with repository links, linked
+merged PR counts, dynamic star badges and primary-language badges
 (when enabled). Secondary, documentation and deprioritised repositories appear
 in a single table inside a collapsed "More contributions" section, preserving
 the tier order. The totals include every matching repository, and the interactive

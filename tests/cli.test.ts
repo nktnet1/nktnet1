@@ -123,7 +123,9 @@ describe("CLI", () => {
     expect(after).toContain("# Profile\n");
     expect(after).toContain("other/example");
     expect(after).toContain("### Pull Requests\n\n");
-    expect(after).toContain(`Interactive view: <${pagesUrl}>\n\n| Repository`);
+    expect(after).toContain(
+      `Interactive view: <${pagesUrl}>\n\n### Pull Requests\n\n`,
+    );
     expect(after).toContain("# Profile\n\n");
     expect(logs(io)).toContain(" with Biome\n");
     expect(logs(io)).toContain("Writing ");

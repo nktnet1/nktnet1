@@ -315,9 +315,9 @@ export const render = (
       : [`Interactive view: <${config.pagesUrl}>`];
   if (items.length === 0) {
     return [
+      ...pagesLink,
       "### Pull Requests",
       "*No matching public merged pull requests.*",
-      ...pagesLink,
       ...activitySections,
     ].join("\n\n");
   }
@@ -372,7 +372,7 @@ export const render = (
     0,
   );
   const summary = `**${formatCount.format(items.length)} external ${items.length === 1 ? "repository" : "repositories"}** &middot; **${formatCount.format(totalPRs)} merged ${totalPRs === 1 ? "PR" : "PRs"}**`;
-  const sections = ["### Pull Requests", summary, ...pagesLink];
+  const sections = [...pagesLink, "### Pull Requests", summary];
   const [visibleRows, secondaryRows, documentationRows, deprioritizedRows] =
     rowsByPriority;
   if (visibleRows.length > 0) {
