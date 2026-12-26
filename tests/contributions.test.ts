@@ -295,7 +295,7 @@ describe("render", () => {
       {
         repository: repository("other/repo", 1234, {
           description:
-            "Useful | [link](https://evil.example)\n<!-- contributions:end -->",
+            ":rainbow: Useful | [link](https://evil.example)\n<!-- contributions:end -->",
         }),
         numbers: [3, 2],
       },
@@ -304,7 +304,7 @@ describe("render", () => {
     expect(result.split("\n")[2]).toBe(
       "| Repository | Pull Requests | Stars | Description | PR links |",
     );
-    expect(result).toContain("Useful &#124; &#91;link&#93;");
+    expect(result).toContain("🌈 Useful &#124; &#91;link&#93;");
     expect(result).toContain("[#3](https://github.com/other/repo/pull/3)");
     expect(result).not.toContain("/pull/2");
     expect(result).not.toContain("<!-- contributions:end -->");

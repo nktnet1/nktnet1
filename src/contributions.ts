@@ -1,4 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
+import { expandEmojiShortcodes } from "./emoji.ts";
 import type { GitHubClient } from "./github.ts";
 import { languageStyle } from "./languages.ts";
 import type { Config, Repository } from "./schemas.ts";
@@ -247,7 +248,7 @@ export const render = (config: Config, items: Contribution[]): string => {
       );
     }
     if (config.showDescriptions) {
-      cells.push(plain(repository.description ?? ""));
+      cells.push(plain(expandEmojiShortcodes(repository.description ?? "")));
     }
     if (config.maxPRLinks > 0) {
       cells.push(

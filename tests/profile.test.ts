@@ -70,6 +70,35 @@ describe("Public Pages snapshot", () => {
       }).success,
     ).toBe(false);
   });
+  it.each([
+    [":rainbow: A curated list of projects", "🌈 A curated list of projects"],
+    [":+1::thumbsup: :-1: :woman_technologist:", "👍👍 👎 👩‍💻"],
+    [
+      ":unknown_emoji: :constructor: :__proto__:",
+      ":unknown_emoji: :constructor: :__proto__:",
+    ],
+    [
+      "Unicode 🌈, :RAINBOW:, :rocket and 12:30",
+      "Unicode 🌈, :RAINBOW:, :rocket and 12:30",
+    ],
+    ["", ""],
+    [null, null],
+  ])("normalises description %j to %j", (description, expected) => {
+    const config = v.parse(ConfigSchema, { username: "example" });
+    const repository = {
+      full_name: "other/list",
+      private: false,
+      visibility: "public" as const,
+      description,
+      stargazers_count: 10,
+      language: null,
+      topics: [],
+    };
+    expect(
+      createProfile(config, [{ repository, numbers: [1] }]).repositories[0]
+        .description,
+    ).toBe(expected);
+  });
   it("includes public repository details and applies a YAML override", () => {
     const config = v.parse(ConfigSchema, {
       username: "example",

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import * as v from "valibot";
 import { type Contribution, languageFor } from "./contributions.ts";
+import { expandEmojiShortcodes } from "./emoji.ts";
 import {
   type Config,
   HomepageSchema,
@@ -33,7 +34,10 @@ export const createProfile = (config: Config, items: Contribution[]) =>
       stars: repository.stargazers_count,
       mergedPRs: numbers.length,
       language: languageFor(config, repository),
-      description: repository.description,
+      description:
+        repository.description === null
+          ? null
+          : expandEmojiShortcodes(repository.description),
       topics: [...new Set(repository.topics)].sort(),
       license: licenseLabel(repository.license),
       homepage: homepageLink(repository.homepage),
