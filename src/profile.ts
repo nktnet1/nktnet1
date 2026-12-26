@@ -14,6 +14,7 @@ export const createProfile = (config: Config, items: Contribution[]) =>
       stars: repository.stargazers_count,
       mergedPRs: numbers.length,
       language: languageFor(config, repository),
+      description: repository.description,
     })),
   });
 

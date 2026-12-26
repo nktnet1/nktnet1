@@ -1,22 +1,42 @@
 import {
-  columnFilteringFeature,
   createColumnHelper,
-  createFilteredRowModel,
   createSortedRowModel,
-  filterFn_equalsString,
-  filterFn_includesString,
-  globalFilteringFeature,
   rowSortingFeature,
   type SortingState,
   sortFn_text,
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
+import {
+  ArrowDown,
+  ArrowDownUp,
+  ArrowUp,
+  ChevronDown,
+  ListFilter,
+  Monitor,
+  Moon,
+  Search,
+  Sun,
+  X,
+} from "lucide-react";
 import { useLayoutEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as v from "valibot";
+import {
+  Button,
+  Input,
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "./components/ui/controls.tsx";
 import { languageStyle } from "./languages.ts";
 import { type Profile, ProfileSchema } from "./schemas.ts";
+import { createRepositorySearch } from "./search.ts";
 import {
   applyTheme,
   readTheme,
@@ -26,13 +46,6 @@ import {
 } from "./theme.ts";
 
 const features = tableFeatures({
-  columnFilteringFeature,
-  globalFilteringFeature,
-  filteredRowModel: createFilteredRowModel(),
-  filterFns: {
-    includesString: filterFn_includesString,
-    equalsString: filterFn_equalsString,
-  },
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
   sortFns: { text: sortFn_text },
@@ -42,12 +55,27 @@ const helper = createColumnHelper<
   Profile["repositories"][number]
 >();
 const count = new Intl.NumberFormat("en-US");
-const control =
-  "w-full min-w-0 rounded-md border border-line bg-panel px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link";
 const link =
   "font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
 const SortSchema = v.picklist(["default", "name", "prs", "stars", "language"]);
 type Sort = v.InferOutput<typeof SortSchema>;
+const themeIcons = {
+  system: <Monitor aria-hidden="true" />,
+  light: <Sun aria-hidden="true" />,
+  dark: <Moon aria-hidden="true" />,
+};
+const themeLabels: Record<Theme, string> = {
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+};
+const sortLabels: Record<Sort, string> = {
+  default: "Default ranking",
+  name: "Repository (A-Z)",
+  prs: "Merged PRs (most first)",
+  stars: "Stars (most first)",
+  language: "Primary language (A-Z)",
+};
 const orders: Record<Sort, SortingState> = {
   default: [],
   name: [{ id: "name", desc: false }],
@@ -107,7 +135,6 @@ const columnsFor = (username: string) =>
     helper.accessor("language", {
       header: "Primary language",
       sortFn: "text",
-      filterFn: "equalsString",
       cell: ({ getValue }) => {
         const language = getValue();
         return language === null ? null : (
@@ -130,7 +157,7 @@ export const App = ({ profile }: { profile: Profile }) => {
     applyTheme(theme, document.documentElement);
   }, [theme]);
   const [query, setQuery] = useState("");
-  const [language, setLanguage] = useState("");
+  const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort>("default");
   const columns = useMemo(
     () => columnsFor(profile.username),
@@ -147,18 +174,19 @@ export const App = ({ profile }: { profile: Profile }) => {
       ].sort((a, b) => a.localeCompare(b)),
     [profile.repositories],
   );
+  const findRepositories = useMemo(
+    () => createRepositorySearch(profile.repositories),
+    [profile.repositories],
+  );
+  const filtered = useMemo(
+    () => findRepositories(query, selectedLanguages),
+    [findRepositories, query, selectedLanguages],
+  );
   const table = useTable({
     features,
     columns,
-    data: profile.repositories,
-    state: {
-      globalFilter: query.trim(),
-      columnFilters: language ? [{ id: "language", value: language }] : [],
-      sorting: orders[sort],
-    },
-    globalFilterFn: "includesString",
-    getColumnCanGlobalFilter: (column) =>
-      column.id === "name" || column.id === "language",
+    data: filtered,
+    state: { sorting: orders[sort] },
   });
   const rows = table.getRowModel().rows;
   const totalPRs = profile.repositories.reduce(
@@ -167,7 +195,7 @@ export const App = ({ profile }: { profile: Profile }) => {
   );
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-line pb-5">
         <div>
           <a className={link} href={`https://github.com/${profile.username}`}>
             @{profile.username}
@@ -184,66 +212,145 @@ export const App = ({ profile }: { profile: Profile }) => {
             merged PRs
           </p>
         </div>
-        <label className="flex items-center gap-2 text-sm text-muted">
-          Theme
-          <select
-            className={control}
-            value={theme}
-            onChange={(event) => {
-              const next = v.parse(ThemeSchema, event.currentTarget.value);
-              setTheme(next);
-              saveTheme(window, next);
-            }}
-          >
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>
+        <Menu>
+          <MenuTrigger asChild>
+            <Button size="icon" aria-label="Theme" title={`Theme: ${theme}`}>
+              {themeIcons[theme]}
+            </Button>
+          </MenuTrigger>
+          <MenuContent>
+            <MenuRadioGroup
+              value={theme}
+              onValueChange={(value) => {
+                const next = v.parse(ThemeSchema, value);
+                setTheme(next);
+                saveTheme(window, next);
+              }}
+            >
+              {ThemeSchema.options.map((item) => (
+                <MenuRadioItem key={item} value={item}>
+                  {themeIcons[item]}
+                  {themeLabels[item]}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuContent>
+        </Menu>
       </header>
       <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <label className="grid gap-1 text-sm font-medium">
-          Search
-          <input
+        <div className="relative">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted"
+          />
+          <Input
             type="search"
-            className={control}
-            placeholder="Repository or language"
+            aria-label="Search"
+            className="pl-9"
+            placeholder="e.g. PDF converter"
             value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
           />
-        </label>
-        <label className="grid gap-1 text-sm font-medium">
-          Language
-          <select
-            className={control}
-            value={language}
-            onChange={(event) => setLanguage(event.currentTarget.value)}
-          >
-            <option value="">All languages</option>
+        </div>
+        <Menu modal={false}>
+          <MenuTrigger asChild>
+            <Button
+              aria-label="Languages"
+              className="w-full min-w-0 justify-start"
+            >
+              <ListFilter aria-hidden="true" />
+              <span className="truncate">
+                {selectedLanguages.length === 0
+                  ? "All languages"
+                  : `Languages (${selectedLanguages.length})`}
+              </span>
+              <ChevronDown aria-hidden="true" className="ml-auto text-muted" />
+            </Button>
+          </MenuTrigger>
+          <MenuContent className="w-56">
             {languages.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
+              <MenuCheckboxItem
+                key={item}
+                checked={selectedLanguages.includes(item)}
+                onSelect={(event) => event.preventDefault()}
+                onCheckedChange={(checked) =>
+                  setSelectedLanguages((current) =>
+                    checked
+                      ? [...current, item]
+                      : current.filter((language) => language !== item),
+                  )
+                }
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: `#${languageStyle(item).badge}` }}
+                />
+                <span className="truncate">{item}</span>
+              </MenuCheckboxItem>
             ))}
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm font-medium">
-          Sort
-          <select
-            className={control}
-            value={sort}
-            onChange={(event) =>
-              setSort(v.parse(SortSchema, event.currentTarget.value))
-            }
-          >
-            <option value="default">Default ranking</option>
-            <option value="name">Repository (A-Z)</option>
-            <option value="prs">Merged PRs (most first)</option>
-            <option value="stars">Stars (most first)</option>
-            <option value="language">Primary language (A-Z)</option>
-          </select>
-        </label>
+            <MenuSeparator />
+            <MenuItem
+              disabled={selectedLanguages.length === 0}
+              onSelect={() => setSelectedLanguages([])}
+            >
+              Clear filters
+            </MenuItem>
+          </MenuContent>
+        </Menu>
+        <Menu>
+          <MenuTrigger asChild>
+            <Button aria-label="Sort" className="w-full min-w-0 justify-start">
+              <ArrowDownUp aria-hidden="true" />
+              <span className="truncate">
+                {sort === "default" && query.trim()
+                  ? "Relevance"
+                  : sortLabels[sort]}
+              </span>
+              <ChevronDown aria-hidden="true" className="ml-auto text-muted" />
+            </Button>
+          </MenuTrigger>
+          <MenuContent className="w-56">
+            <MenuRadioGroup
+              value={sort}
+              onValueChange={(value) => setSort(v.parse(SortSchema, value))}
+            >
+              {SortSchema.options.map((item) => (
+                <MenuRadioItem key={item} value={item}>
+                  {item === "default" && query.trim()
+                    ? "Relevance"
+                    : sortLabels[item]}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuContent>
+        </Menu>
       </div>
+      {selectedLanguages.length > 0 && (
+        <fieldset className="mt-3 flex min-w-0 flex-wrap gap-1.5">
+          <legend className="sr-only">Selected languages</legend>
+          {selectedLanguages.map((language) => (
+            <Button
+              key={language}
+              className="h-7 gap-1.5 rounded-full px-2.5 text-xs"
+              aria-label={`Remove ${language} filter`}
+              onClick={() =>
+                setSelectedLanguages((current) =>
+                  current.filter((item) => item !== language),
+                )
+              }
+            >
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full"
+                style={{ backgroundColor: `#${languageStyle(language).badge}` }}
+              />
+              {language}
+              <X aria-hidden="true" className="text-muted" />
+            </Button>
+          ))}
+        </fieldset>
+      )}
       <output className="my-3 block text-sm text-muted" aria-live="polite">
         {count.format(rows.length)} of{" "}
         {count.format(profile.repositories.length)} repositories
@@ -258,15 +365,37 @@ export const App = ({ profile }: { profile: Profile }) => {
           <thead className="bg-subtle text-muted">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
-                {group.headers.map((header) => (
-                  <th
-                    scope="col"
-                    key={header.id}
-                    className="px-3 py-3 font-semibold sm:px-4"
-                  >
-                    <table.FlexRender header={header} />
-                  </th>
-                ))}
+                {group.headers.map((header) => {
+                  const order = orders[sort][0];
+                  const active = order?.id === header.column.id;
+                  return (
+                    <th
+                      scope="col"
+                      key={header.id}
+                      aria-sort={
+                        active
+                          ? order.desc
+                            ? "descending"
+                            : "ascending"
+                          : undefined
+                      }
+                      className="px-3 py-3 font-semibold sm:px-4"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <table.FlexRender header={header} />
+                        {active &&
+                          (order.desc ? (
+                            <ArrowDown
+                              aria-hidden="true"
+                              className="size-3.5"
+                            />
+                          ) : (
+                            <ArrowUp aria-hidden="true" className="size-3.5" />
+                          ))}
+                      </span>
+                    </th>
+                  );
+                })}
               </tr>
             ))}
           </thead>

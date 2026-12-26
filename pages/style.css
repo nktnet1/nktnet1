@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @source "../src/site.tsx";
+@source "../src/components";
 
 @theme inline {
   --color-canvas: var(--canvas);

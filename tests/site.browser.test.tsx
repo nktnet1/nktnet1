@@ -9,10 +9,34 @@ import { themeKey } from "../src/theme.ts";
 const profile: Profile = {
   username: "example",
   repositories: [
-    { name: "owner/beta", stars: 100, mergedPRs: 29, language: "TypeScript" },
-    { name: "other/alpha", stars: 1000, mergedPRs: 2, language: "Go" },
-    { name: "owner/none", stars: 0, mergedPRs: 3, language: null },
-    { name: "owner/zeta", stars: 10, mergedPRs: 2, language: "TypeScript" },
+    {
+      name: "owner/beta",
+      stars: 100,
+      mergedPRs: 29,
+      language: "TypeScript",
+      description: "Database scheduling",
+    },
+    {
+      name: "other/alpha",
+      stars: 1000,
+      mergedPRs: 2,
+      language: "Go",
+      description: "PDF converter",
+    },
+    {
+      name: "owner/none",
+      stars: 0,
+      mergedPRs: 3,
+      language: null,
+      description: null,
+    },
+    {
+      name: "owner/zeta",
+      stars: 10,
+      mergedPRs: 2,
+      language: "TypeScript",
+      description: "Authentication framework",
+    },
   ],
 };
 beforeEach(() => {
@@ -60,60 +84,124 @@ describe("Static contribution site", () => {
   });
   it("sorts using the snapshot counts and restores default ranking", async () => {
     await render(<App profile={profile} />);
-    const sort = page.getByLabelText("Sort", { exact: true });
-    await sort.selectOptions("stars");
+    const choose = async (label: string) => {
+      await page.getByRole("button", { name: "Sort", exact: true }).click();
+      await page
+        .getByRole("menuitemradio", { name: label, exact: true })
+        .click();
+    };
+    await choose("Stars (most first)");
     await expect
       .poll(names)
       .toEqual(["other/alpha", "owner/beta", "owner/zeta", "owner/none"]);
-    await sort.selectOptions("prs");
+    await choose("Merged PRs (most first)");
     await expect
       .poll(names)
       .toEqual(["owner/beta", "owner/none", "other/alpha", "owner/zeta"]);
-    await sort.selectOptions("name");
+    await choose("Repository (A-Z)");
     await expect
       .poll(names)
       .toEqual(["other/alpha", "owner/beta", "owner/none", "owner/zeta"]);
-    await sort.selectOptions("language");
+    await choose("Primary language (A-Z)");
     await expect
       .poll(names)
       .not.toEqual(["other/alpha", "owner/beta", "owner/none", "owner/zeta"]);
-    await sort.selectOptions("default");
+    await choose("Default ranking");
     await expect
       .poll(names)
       .toEqual(["owner/beta", "other/alpha", "owner/none", "owner/zeta"]);
   });
-  it("combines case-insensitive search and exact language filtering", async () => {
+  it("searches descriptions, languages and names with typo tolerance", async () => {
     await render(<App profile={profile} />);
     const search = page.getByRole("searchbox");
-    const language = page.getByLabelText("Language", { exact: true });
+    await expect
+      .element(search)
+      .toHaveAttribute("placeholder", "e.g. PDF converter");
     await search.fill("  OWNER  ");
     await expect
-      .poll(names)
+      .poll(() => [...names()].sort())
       .toEqual(["owner/beta", "owner/none", "owner/zeta"]);
-    await language.selectOptions("TypeScript");
-    await expect.poll(names).toEqual(["owner/beta", "owner/zeta"]);
+    await search.fill("PDF converter");
+    await expect.poll(names).toEqual(["other/alpha"]);
+    const sort = page.getByRole("button", { name: "Sort", exact: true });
+    await expect.element(sort).toHaveTextContent("Relevance");
+    await sort.click();
+    await page
+      .getByRole("menuitemradio", { name: "Stars (most first)", exact: true })
+      .click();
+    await sort.click();
+    await page
+      .getByRole("menuitemradio", { name: "Relevance", exact: true })
+      .click();
+    await search.fill("authentcation");
+    await expect.poll(names).toEqual(["owner/zeta"]);
     await search.fill("missing");
     await expect
       .element(page.getByText("No matching repositories."))
       .toBeVisible();
     await expect.element(page.getByText("0 of 4 repositories")).toBeVisible();
-    await language.selectOptions("");
     await search.fill("gO");
     await expect.poll(names).toEqual(["other/alpha"]);
+    await search.fill("");
+    await expect
+      .poll(names)
+      .toEqual(["owner/beta", "other/alpha", "owner/none", "owner/zeta"]);
   });
-  it("uses a native theme dropdown and persists the selected mode", async () => {
+  it("combines multiple languages with search and allows removing or clearing them", async () => {
+    await render(<App profile={profile} />);
+    const languages = page.getByRole("button", {
+      name: "Languages",
+      exact: true,
+    });
+    await languages.click();
+    await expect
+      .element(page.getByRole("menuitem", { name: "Clear filters" }))
+      .toHaveAttribute("aria-disabled", "true");
+    const typescript = page.getByRole("menuitemcheckbox", {
+      name: "TypeScript",
+      exact: true,
+    });
+    const go = page.getByRole("menuitemcheckbox", { name: "Go", exact: true });
+    await typescript.click();
+    await expect.element(typescript).toHaveAttribute("aria-checked", "true");
+    await expect.poll(names).toEqual(["owner/beta", "owner/zeta"]);
+    await go.click();
+    await expect
+      .poll(names)
+      .toEqual(["owner/beta", "other/alpha", "owner/zeta"]);
+    await typescript.click();
+    await expect.poll(names).toEqual(["other/alpha"]);
+    await typescript.click();
+    await page.getByRole("searchbox").click();
+    await page.getByRole("searchbox").fill("PDF");
+    await expect.poll(names).toEqual(["other/alpha"]);
+    await page.getByRole("button", { name: "Remove Go filter" }).click();
+    await expect.poll(names).toEqual([]);
+    await languages.click();
+    await page.getByRole("menuitem", { name: "Clear filters" }).click();
+    await expect.poll(names).toEqual(["other/alpha"]);
+    await expect.element(languages).toHaveTextContent("All languages");
+  });
+  it("uses an icon-only theme dropdown and persists the selected mode", async () => {
     const view = await render(<App profile={profile} />);
-    const select = page.getByLabelText("Theme", { exact: true });
-    await expect.element(select).toHaveValue("system");
-    await select.selectOptions("dark");
+    const trigger = page.getByRole("button", { name: "Theme", exact: true });
+    const chooseTheme = async (label: string) => {
+      await trigger.click();
+      await page
+        .getByRole("menuitemradio", { name: label, exact: true })
+        .click();
+    };
+    await expect.element(trigger).toHaveAttribute("title", "Theme: system");
+    await expect.element(trigger).toHaveTextContent("");
+    await chooseTheme("Dark");
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem(themeKey)).toBe("dark");
     await view.unmount();
     await render(<App profile={profile} />);
-    await expect.element(select).toHaveValue("dark");
-    await select.selectOptions("light");
+    await expect.element(trigger).toHaveAttribute("title", "Theme: dark");
+    await chooseTheme("Light");
     expect(document.documentElement.dataset.theme).toBe("light");
-    await select.selectOptions("system");
+    await chooseTheme("System");
     expect(document.documentElement.dataset.theme).toBe("system");
   });
   it("validates the data at startup and mounts an empty snapshot", async () => {

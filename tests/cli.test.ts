@@ -128,6 +128,7 @@ describe("CLI", () => {
           stars: 10,
           mergedPRs: 1,
           language: "TypeScript",
+          description: "Example",
         },
       ],
     });

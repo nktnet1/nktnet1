@@ -97,6 +97,7 @@ export const ProfileSchema = v.strictObject({
       stars: CountSchema,
       mergedPRs: PositiveCountSchema,
       language: v.nullable(v.string()),
+      description: v.optional(v.nullable(v.string()), null),
     }),
   ),
 });

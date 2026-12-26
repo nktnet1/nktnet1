@@ -251,19 +251,32 @@ TanStack Table and Tailwind CSS. It consumes the validated
 Only the built `dist/` directory is deployed. No Jekyll, Ruby, server, runtime
 GitHub token or browser-side GitHub API requests are needed.
 
-The site supports search by repository and primary language, language filtering,
-a visible-result count, and sorting by repository name, merged PR count, star
-count at the last generation or primary language. The default order preserves
-the generator ranking, including its low-priority tier. Live star badges may
-show newer counts than the sort order. Sorting and filtering are local browser
-operations. Language labels have a coloured dot from the same palette used by
-README badges. The site always displays stars and primary languages, independent
-of the optional README columns. JavaScript is required for the interactive site.
+The site indexes repository names, public descriptions and primary languages
+with ZBSearch. Prefix matching and relevance ranking are used first, with a
+one-character typo-tolerant fallback for longer queries that have no matches.
+The search placeholder gives an example (`e.g. PDF converter`). Descriptions
+are already returned by repository metadata requests and are copied into the
+validated public snapshot without extra API requests. They remain hidden from
+the table and the default README display. Older snapshots remain valid, but
+regenerate once to enable description search.
 
-The theme dropdown offers System, Light and Dark. The selected preference is
-saved locally in the browser when storage is available. System follows changes
-to the device preference. The layout stacks controls on narrow screens and the
-table scrolls within a keyboard-accessible container when needed.
+The language dropdown supports multiple selections (any selected language
+matches), removable filter chips and clearing the selection. The site includes
+a visible-result count and sorting by repository name, merged PR count, star
+count at the last generation or primary language. The default order preserves
+the generator ranking when there is no search query and uses relevance when
+searching. Live star badges may show newer counts than the sort order. Sorting
+and filtering are local browser operations. Language labels have a coloured dot
+from the same palette used by README badges. The site always displays stars and
+primary languages, independent of the optional README columns. JavaScript is
+required for the interactive site.
+
+The icon-only theme dropdown offers System, Light and Dark with Lucide icons.
+The selected preference is saved locally in the browser when storage is
+available. System follows changes to the device preference. Controls use local
+shadcn/ui-style components built on Radix and Tailwind, with accessible keyboard
+navigation. The layout stacks controls on narrow screens and the table scrolls
+within a keyboard-accessible container when needed.
 
 ### Local preview
 

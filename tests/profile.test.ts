@@ -26,7 +26,7 @@ const profile = createProfile(
         full_name: "other/list",
         private: false,
         visibility: "public",
-        description: null,
+        description: "A curated list of projects",
         stargazers_count: 10,
         language: null,
       },
@@ -40,7 +40,13 @@ describe("Public Pages snapshot", () => {
     expect(profile).toEqual({
       username: "example",
       repositories: [
-        { name: "other/list", stars: 10, mergedPRs: 2, language: "Markdown" },
+        {
+          name: "other/list",
+          stars: 10,
+          mergedPRs: 2,
+          language: "Markdown",
+          description: "A curated list of projects",
+        },
       ],
     });
     expect(
@@ -50,6 +56,29 @@ describe("Public Pages snapshot", () => {
       v.safeParse(ProfileSchema, {
         ...profile,
         repositories: [{ ...profile.repositories[0], name: "bad/path/extra" }],
+      }).success,
+    ).toBe(false);
+  });
+  it("accepts older snapshots without descriptions and rejects invalid descriptions", () => {
+    const legacy = {
+      username: "example",
+      repositories: [
+        { name: "other/list", stars: 10, mergedPRs: 2, language: null },
+      ],
+    };
+    expect(
+      v.parse(ProfileSchema, legacy).repositories[0].description,
+    ).toBeNull();
+    expect(
+      v.parse(ProfileSchema, {
+        ...legacy,
+        repositories: [{ ...legacy.repositories[0], description: null }],
+      }).repositories[0].description,
+    ).toBeNull();
+    expect(
+      v.safeParse(ProfileSchema, {
+        ...legacy,
+        repositories: [{ ...legacy.repositories[0], description: 123 }],
       }).success,
     ).toBe(false);
   });
