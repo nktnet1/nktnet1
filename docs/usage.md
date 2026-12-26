@@ -158,9 +158,9 @@ The profile shows a total repository and merged PR count, an interactive view
 link when `pagesUrl` is configured, and a compact Markdown table with repository
 links, linked merged PR counts, dynamic star badges and primary-language badges
 (when enabled). Secondary, documentation and deprioritised repositories appear
-in separate labelled tables inside a collapsed "More contributions" section.
-Empty groups are omitted. The totals include every matching repository, and the
-interactive site still lists them all.
+in a single table inside a collapsed "More contributions" section, preserving
+the tier order. The totals include every matching repository, and the interactive
+site still lists them all.
 The generator omits the collapsed section when there are no lower-priority
 matches and omits the main table when every match is lower priority.
 The default `weighted` ordering balances repository popularity with contribution
@@ -412,10 +412,13 @@ pnpm verify      # All checks
 ```
 
 The pre-commit hook runs Biome and (when TypeScript or TSX files are staged)
-TypeScript checks. It does not generate contributions, contact GitHub or stage
-files automatically. Run `pnpm contributions generate --write` separately when
-you intend to refresh your profile, then stage any README changes yourself.
-The scheduled workflow maintains the public profile automatically.
+TypeScript checks. After successful checks, changes to the contribution
+configuration, generator or its tooling trigger `pnpm contributions generate
+--write`. This regenerates the README and local Pages snapshot using the local
+cache when possible, fetching from GitHub when entries are missing or expired.
+Generation failures stop the commit. The hook does not stage generated files
+automatically: review and stage any README changes yourself. The scheduled
+workflow maintains the public profile with fresh data automatically.
 Node tests use mocked HTTP responses and temporary directories. Browser tests
 use Vitest Browser Mode with Playwright Chromium and fixture data. Install the
 browser with `pnpm exec playwright install chromium` before running the suite.

@@ -200,21 +200,15 @@ describe("CLI", () => {
     expect(visible).not.toContain("[other/docs]");
     expect(visible).not.toContain("[other/list]");
     expect(collapsed).toMatch(
-      /<summary>More contributions<\/summary>\n\n\*\*Secondary contributions\*\*\n\n\| Repository/,
+      /<summary>More contributions<\/summary>\n\n\| Repository/,
     );
-    const [secondary, remaining] = collapsed.split("**Documentation**");
-    const [documentation, deprioritized] = remaining.split(
-      "**Other contributions**",
-    );
-    expect(secondary).toContain("[other/types]");
-    expect(secondary).not.toContain("[other/docs]");
-    expect(secondary).not.toContain("[other/list]");
-    expect(documentation).toContain("[other/docs]");
-    expect(documentation).not.toContain("[other/types]");
-    expect(documentation).not.toContain("[other/list]");
-    expect(deprioritized).toContain("[other/list]");
-    expect(deprioritized).not.toContain("[other/types]");
-    expect(deprioritized).not.toContain("[other/docs]");
+    expect(collapsed.match(/^\| Repository/gm)).toHaveLength(1);
+    expect(collapsed.match(/^\| \[other\/[^\]]+\]/gm)).toEqual([
+      "| [other/types]",
+      "| [other/docs]",
+      "| [other/list]",
+    ]);
+    expect(collapsed).not.toMatch(/^\*\*.+\*\*$/m);
     expect(collapsed).not.toContain("[other/example]");
     expect(collapsed).toMatch(/\n\n<\/details>/);
     const dataPath = join(directory, "contributions-data.json");

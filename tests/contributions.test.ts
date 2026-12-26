@@ -511,7 +511,7 @@ describe("render", () => {
     expect(result).not.toContain("<details>");
   });
 
-  it("collapses and labels the lower-priority tiers without changing counts, columns or order within each group", () => {
+  it("collapses the lower-priority tiers into one table without changing counts, columns or tier order", () => {
     const items = [
       { repository: repository("other/first"), numbers: [2, 1] },
       { repository: repository("other/second"), numbers: [3] },
@@ -544,35 +544,27 @@ describe("render", () => {
         "**6 external repositories** &middot; **8 merged PRs**",
         table(items.slice(0, 2)),
         "<details>\n<summary>More contributions</summary>",
-        "**Secondary contributions**",
-        table([items[4]]),
-        "**Documentation**",
-        table([items[3], items[5]]),
-        "**Other contributions**",
-        table([items[2]]),
+        table([items[4], items[3], items[5], items[2]]),
         "</details>",
       ].join("\n\n"),
     );
   });
 
   it.each([
-    ["secondaryRepositories", "Secondary contributions"],
-    ["documentationRepositories", "Documentation"],
-    ["deprioritizedRepositories", "Other contributions"],
-  ])(
-    "omits the main table and empty groups when every repository is in %s",
-    (priorityList, title) => {
-      const items = [{ repository: repository("other/docs"), numbers: [1] }];
-      const original = render(config(), items);
-      const result = render(config({ [priorityList]: ["other/docs"] }), items);
-      expect(result).toBe(
-        `${original.replace(
-          "\n\n",
-          `\n\n<details>\n<summary>More contributions</summary>\n\n**${title}**\n\n`,
-        )}\n\n</details>`,
-      );
-    },
-  );
+    "secondaryRepositories",
+    "documentationRepositories",
+    "deprioritizedRepositories",
+  ])("omits the main table when every repository is in %s", (priorityList) => {
+    const items = [{ repository: repository("other/docs"), numbers: [1] }];
+    const original = render(config(), items);
+    const result = render(config({ [priorityList]: ["other/docs"] }), items);
+    expect(result).toBe(
+      `${original.replace(
+        "\n\n",
+        "\n\n<details>\n<summary>More contributions</summary>\n\n",
+      )}\n\n</details>`,
+    );
+  });
 
   it("does not add a collapsed section for unmatched priority entries", () => {
     const items = [{ repository: repository("other/repo"), numbers: [1] }];

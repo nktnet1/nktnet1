@@ -309,20 +309,18 @@ export const render = (config: Config, items: Contribution[]): string => {
   if (visibleRows.length > 0) {
     sections.push(table(visibleRows));
   }
-  const collapsedSections = [
-    { title: "Secondary contributions", rows: secondaryRows },
-    { title: "Documentation", rows: documentationRows },
-    { title: "Other contributions", rows: deprioritizedRows },
-  ]
-    .filter(({ rows }) => rows.length > 0)
-    .map(({ title, rows }) => `**${title}**\n\n${table(rows)}`);
-  if (collapsedSections.length > 0) {
+  const collapsedRows = [
+    ...secondaryRows,
+    ...documentationRows,
+    ...deprioritizedRows,
+  ];
+  if (collapsedRows.length > 0) {
     sections.push(
       [
         "<details>",
         "<summary>More contributions</summary>",
         "",
-        collapsedSections.join("\n\n"),
+        table(collapsedRows),
         "",
         "</details>",
       ].join("\n"),
