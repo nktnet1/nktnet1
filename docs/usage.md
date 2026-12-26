@@ -468,13 +468,22 @@ pnpm verify      # All checks
 ```
 
 The pre-commit hook runs Biome and (when TypeScript or TSX files are staged)
-TypeScript checks. After successful checks, changes to the contribution
-configuration, generator or its tooling trigger `pnpm contributions generate
---write`. This regenerates the README and local Pages snapshot using the local
-cache when possible, fetching from GitHub when entries are missing or expired.
-Generation failures stop the commit. The hook does not stage generated files
-automatically: review and stage any README changes yourself. The scheduled
-workflow maintains the public profile with fresh data automatically.
+TypeScript checks. After successful checks, every commit with the installed
+hook runs `pnpm contributions generate --write`, regardless of which files are
+staged. This regenerates the README and local Pages snapshot using the local
+cache when possible, fetching from GitHub when entries are missing or expired
+(six hours by default). Generation or staging failures stop the commit. After
+successful generation, the hook stages `README.md` so the updated content is
+included in the current commit. The local Pages snapshot is not staged. The
+scheduled workflow maintains the public profile with fresh data automatically.
+
+Hooks are local to each Git clone. If the commit output does not show Lefthook,
+run `pnpm exec lefthook install` from the repository root. Check
+`git config --show-origin --get core.hooksPath` for a custom hooks directory and
+make sure `LEFTHOOK=0` is not set and the commit is not made with `--no-verify`.
+To include generated files reliably, stage your intended changes and use a normal
+`git commit -m "..."` rather than passing individual paths to `git commit`.
+The hook does not amend a commit that has already completed.
 Node tests use mocked HTTP responses and temporary directories. Browser tests
 use Vitest Browser Mode with Playwright Chromium and fixture data. Install the
 browser with `pnpm exec playwright install chromium` before running the suite.

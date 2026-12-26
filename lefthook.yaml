@@ -11,11 +11,4 @@ pre-commit:
       run: pnpm typecheck
     generate-readme:
       priority: 3
-      glob:
-        - contributions.json
-        - "src/{activity,cache,cli,contributions,emoji,github,languages,main,profile,readme,schemas}.ts"
-        - biome.json
-        - lefthook.yaml
-        - package.json
-        - pnpm-lock.yaml
-      run: pnpm contributions generate --write
+      run: pnpm contributions generate --write && git add -- README.md

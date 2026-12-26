@@ -1,6 +1,8 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run } from "../src/cli.ts";
@@ -1052,3 +1054,95 @@ it("does not overwrite either artifact when activity collection fails", async ()
   expect(await readFile(readmePath, "utf8")).toBe(original);
   expect(await readFile(path, "utf8")).toBe("old snapshot");
 });
+
+it.skipIf(process.platform === "win32")(
+  "generates and stages the README in a real commit regardless of staged paths",
+  async () => {
+    // Use the actual installed hook and CLI, with a cached API fixture and an
+    // offline pnpm shim so the test cannot make network requests.
+    expect(await run(args("generate"), {}, fetchFixture(), output())).toBe(0);
+    const bin = join(directory, "bin");
+    await mkdir(bin);
+    await writeFile(
+      join(bin, "pnpm"),
+      `#!/bin/sh
+case "$*" in
+  'check'|'typecheck') exit 0 ;;
+  'contributions generate --write') exec "$TEST_NODE" "$TEST_MAIN" generate --write --offline ;;
+  *) exit 1 ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: [bin, dirname(process.execPath), process.env.PATH].join(delimiter),
+      TEST_NODE: process.execPath,
+      TEST_MAIN: fileURLToPath(new URL("../src/main.ts", import.meta.url)),
+      LEFTHOOK: "1",
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: join(directory, "gitconfig"),
+      ...(process.features.typescript === false
+        ? { NODE_OPTIONS: "--experimental-strip-types" }
+        : {}),
+    };
+    // Use the same anonymous cache identity as the preview above.
+    delete env.GH_TOKEN;
+    delete env.GITHUB_TOKEN;
+    const options = { cwd: directory, env, encoding: "utf8" } as const;
+    const git = (...argv: string[]) => execFileSync("git", argv, options);
+    const lefthook = await readFile(
+      new URL("../lefthook.yaml", import.meta.url),
+      "utf8",
+    );
+    await writeFile(join(directory, "lefthook.yaml"), lefthook);
+    await writeFile(
+      join(directory, ".gitignore"),
+      "/bin/\n/.cache/\n/contributions-data.json\n",
+    );
+    git("init", "--quiet");
+    git("config", "user.name", "Hook Test");
+    git("config", "user.email", "hook@example.com");
+    git(
+      "add",
+      "--",
+      ".gitignore",
+      "lefthook.yaml",
+      "README.md",
+      "contributions.json",
+    );
+    git("commit", "--quiet", "-m", "initial fixture");
+    execFileSync(
+      process.execPath,
+      [fileURLToPath(import.meta.resolve("lefthook")), "install"],
+      options,
+    );
+    await writeFile(join(directory, "notes.md"), "# Notes\n");
+    await writeFile(join(directory, "unrelated.txt"), "not staged\n");
+    git("add", "--", "notes.md");
+    git("commit", "--quiet", "-m", "docs: add notes");
+    const generated = await readFile(readmePath, "utf8");
+    expect(generated).toContain("### Pull Requests");
+    expect(generated).toContain("other/example");
+    expect(git("show", "HEAD:README.md")).toBe(generated);
+    expect(
+      git("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD")
+        .trim()
+        .split("\n"),
+    ).toEqual(["README.md", "notes.md"]);
+    expect(git("status", "--short").trim()).toBe("?? unrelated.txt");
+
+    // A failed generation must not create a commit or stage a stale README.
+    const head = git("rev-parse", "HEAD");
+    await rm(join(directory, ".cache"), { recursive: true });
+    await writeFile(join(directory, "notes.md"), "# Updated notes\n");
+    git("add", "--", "notes.md");
+    expect(() =>
+      git("commit", "--quiet", "-m", "docs: update notes"),
+    ).toThrow();
+    expect(git("rev-parse", "HEAD")).toBe(head);
+    expect(git("diff", "--cached", "--name-only").trim()).toBe("notes.md");
+    expect(await readFile(readmePath, "utf8")).toBe(generated);
+  },
+  20_000,
+);
