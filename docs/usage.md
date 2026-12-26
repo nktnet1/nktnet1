@@ -279,10 +279,11 @@ Only absolute HTTP(S) websites are linked. Missing fields are omitted, and the
 last push date refers to the repository, not the contributor. Descriptions stay out of
 the default README display. On Pages, click the down chevron after a repository
 name to read its full description and metadata inline beneath the row. Click again
-to collapse it. The chevron points up while the details are expanded. Only one
-row is expanded at a time, and it stays with its repository when sorting or
-filtering. The chevron works with touch and keyboard navigation, and repository
-links also provide a native hover preview. GitHub topics are displayed as compact
+to collapse it. The chevron points up while the details are expanded. Multiple
+rows can be expanded independently, and their state stays with each repository
+when sorting or filtering. The chevron works with touch and keyboard navigation.
+All site links open in a new tab, and repository links also provide a native
+hover preview. GitHub topics are displayed as compact
 chips. Repositories without descriptions, topics or displayable metadata have
 no chevron. Older snapshots remain valid, and the repository cache is versioned
 so that the next generation fetches the additional metadata without invalidating

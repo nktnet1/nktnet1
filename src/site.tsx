@@ -87,6 +87,8 @@ const columnsFor = (username: string) =>
         <a
           className={link}
           href={`https://github.com/${getValue()}`}
+          target="_blank"
+          rel="noopener noreferrer"
           title={row.original.description || undefined}
         >
           {getValue()}
@@ -99,6 +101,8 @@ const columnsFor = (username: string) =>
         <a
           className={link}
           href={`https://github.com/${row.original.name}/pulls?${new URLSearchParams({ q: `is:pr is:merged author:${username}` })}`}
+          target="_blank"
+          rel="noopener noreferrer"
         >
           {count.format(getValue())}
         </a>
@@ -109,6 +113,8 @@ const columnsFor = (username: string) =>
       cell: ({ getValue, row }) => (
         <a
           href={`https://github.com/${row.original.name}`}
+          target="_blank"
+          rel="noopener noreferrer"
           title={`Star count at last refresh: ${count.format(getValue())}`}
           className="inline-flex align-middle"
         >
@@ -153,7 +159,7 @@ const hasDetails = (repo: Repository) =>
   Boolean(repo.description || repo.topics.length > 0 || hasMetadata(repo));
 
 const RepositoryDetails = ({ repo }: { repo: Repository }) => (
-  <div className="space-y-2">
+  <div className="space-y-3">
     {repo.description && (
       <p className="max-w-3xl text-sm leading-relaxed text-muted wrap-anywhere">
         {repo.description}
@@ -162,7 +168,7 @@ const RepositoryDetails = ({ repo }: { repo: Repository }) => (
     {repo.topics.length > 0 && (
       <ul
         aria-label="Repository topics"
-        className="flex flex-wrap gap-x-1 gap-y-1 text-xs text-muted"
+        className="flex flex-wrap gap-x-1.5 gap-y-1.5 text-xs text-muted"
       >
         {repo.topics.map((topic) => (
           <li
@@ -177,7 +183,7 @@ const RepositoryDetails = ({ repo }: { repo: Repository }) => (
     {hasMetadata(repo) && (
       <dl
         aria-label="Repository metadata"
-        className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"
+        className="flex flex-wrap gap-x-5 gap-y-2 text-xs leading-relaxed text-muted"
       >
         {repo.license && (
           <div className="flex items-baseline gap-1">
@@ -203,7 +209,12 @@ const RepositoryDetails = ({ repo }: { repo: Repository }) => (
           <div className="flex items-baseline gap-1">
             <dt>Website:</dt>
             <dd>
-              <a className={link} href={repo.homepage}>
+              <a
+                className={link}
+                href={repo.homepage}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 Project website
               </a>
             </dd>
@@ -225,7 +236,10 @@ export const App = ({ profile }: { profile: Profile }) => {
   useLayoutEffect(() => {
     applyTheme(theme, document.documentElement);
   }, [theme]);
-  const [query, setQuery] = useQueryState("q", parseAsString.withDefault(""));
+  const [query, setQuery] = useQueryState(
+    "q",
+    parseAsString.withDefault("").withOptions({ history: "replace" }),
+  );
   const [languageQuery, setLanguageQuery] = useQueryState(
     "languages",
     parseAsArrayOf(parseAsString)
@@ -237,8 +251,8 @@ export const App = ({ profile }: { profile: Profile }) => {
     { history: "push" },
   );
   const sorting = useMemo(() => sortingFromQuery(sortQuery), [sortQuery]);
-  const [expandedRepository, setExpandedRepository] = useState<string | null>(
-    null,
+  const [expandedRepositories, setExpandedRepositories] = useState(
+    () => new Set<string>(),
   );
   const columns = useMemo(
     () => columnsFor(profile.username),
@@ -291,7 +305,12 @@ export const App = ({ profile }: { profile: Profile }) => {
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-line pb-5">
         <div>
-          <a className={link} href={`https://github.com/${profile.username}`}>
+          <a
+            className={link}
+            href={`https://github.com/${profile.username}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             @{profile.username}
           </a>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -509,12 +528,18 @@ export const App = ({ profile }: { profile: Profile }) => {
                             <button
                               type="button"
                               aria-label={`Description for ${row.original.name}`}
-                              aria-expanded={expandedRepository === row.id}
+                              aria-expanded={expandedRepositories.has(row.id)}
                               aria-controls={descriptionId(row.id)}
                               onClick={() =>
-                                setExpandedRepository((current) =>
-                                  current === row.id ? null : row.id,
-                                )
+                                setExpandedRepositories((current) => {
+                                  const next = new Set(current);
+                                  if (next.has(row.id)) {
+                                    next.delete(row.id);
+                                  } else {
+                                    next.add(row.id);
+                                  }
+                                  return next;
+                                })
                               }
                               className="group inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-line/40 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link motion-reduce:transition-none"
                             >
@@ -534,10 +559,13 @@ export const App = ({ profile }: { profile: Profile }) => {
                 {hasDetails(row.original) && (
                   <tr
                     id={descriptionId(row.id)}
-                    hidden={expandedRepository !== row.id}
+                    hidden={!expandedRepositories.has(row.id)}
                     className="bg-subtle/40"
                   >
-                    <td colSpan={columns.length} className="px-3 py-3 sm:px-4">
+                    <td
+                      colSpan={columns.length}
+                      className="px-3 py-4 sm:px-4 sm:py-5"
+                    >
                       <RepositoryDetails repo={row.original} />
                     </td>
                   </tr>

@@ -55,7 +55,9 @@ afterEach(() => {
 });
 const names = () =>
   Array.from(
-    document.querySelectorAll("tbody tr td:first-child a"),
+    document.querySelectorAll(
+      "tbody tr > td:first-child:not([colspan]) > div > a",
+    ),
     (element) => element.textContent,
   );
 
@@ -91,6 +93,12 @@ describe("Static contribution site", () => {
     await expect
       .element(page.getByRole("columnheader", { name: "Primary language" }))
       .toBeVisible();
+    const links = Array.from(document.querySelectorAll("main a"));
+    expect(links).toHaveLength(13);
+    for (const link of links) {
+      expect(link.getAttribute("target")).toBe("_blank");
+      expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    }
   });
   it("cycles each column through ascending, descending and default order", async () => {
     await render(
@@ -158,7 +166,7 @@ describe("Static contribution site", () => {
       .element(page.getByRole("button", { name: "Sort", exact: true }))
       .not.toBeInTheDocument();
   });
-  it("expands descriptions inline with one open repository at a time", async () => {
+  it("expands multiple descriptions independently across sorting and filtering", async () => {
     await render(
       <NuqsTestingAdapter hasMemory>
         <App profile={profile} />
@@ -196,12 +204,13 @@ describe("Static contribution site", () => {
       .toBeVisible();
     await expect.element(betaDescription).not.toBeVisible();
     await beta.click();
-    await expect.element(alphaDescription).not.toBeVisible();
+    await expect.element(alphaDescription).toBeVisible();
     await expect.element(betaDescription).toBeVisible();
-    await expect.element(alpha).toHaveAttribute("aria-expanded", "false");
+    await expect.element(alpha).toHaveAttribute("aria-expanded", "true");
     await userEvent.keyboard("{Enter}");
     await expect.element(betaDescription).not.toBeVisible();
     await expect.element(beta).toHaveAttribute("aria-expanded", "false");
+    await expect.element(alphaDescription).toBeVisible();
     await userEvent.keyboard(" ");
     await expect.element(betaDescription).toBeVisible();
     const stars = page.getByRole("button", { name: "Stars", exact: true });
@@ -210,13 +219,19 @@ describe("Static contribution site", () => {
       .poll(names)
       .toEqual(["owner/none", "owner/zeta", "owner/beta", "other/alpha"]);
     await expect.element(betaDescription).toBeVisible();
+    await expect.element(alphaDescription).toBeVisible();
     await page.getByRole("searchbox").fill("PDF converter");
     await expect.poll(names).toEqual(["other/alpha"]);
     await expect.element(betaDescription).not.toBeInTheDocument();
+    await expect.element(alphaDescription).toBeVisible();
     await page.getByRole("searchbox").fill("");
     await expect.element(betaDescription).toBeVisible();
+    await expect.element(alphaDescription).toBeVisible();
     await beta.click();
     await expect.element(betaDescription).not.toBeVisible();
+    await expect.element(alphaDescription).toBeVisible();
+    await alpha.click();
+    await expect.element(alphaDescription).not.toBeVisible();
   });
   it("searches descriptions, languages and names with typo tolerance", async () => {
     await render(
@@ -330,8 +345,17 @@ describe("Static contribution site", () => {
       await expect
         .poll(() => params().has("sort") || params().has("order"))
         .toBe(false);
-      await page.getByRole("searchbox").fill("");
+      const historyLength = window.history.length;
+      const search = page.getByRole("searchbox");
+      await search.fill("PDF");
+      await expect.poll(() => params().get("q")).toBe("PDF");
+      expect(window.history.length).toBe(historyLength);
+      await search.fill("owner");
+      await expect.poll(() => params().get("q")).toBe("owner");
+      expect(window.history.length).toBe(historyLength);
+      await search.fill("");
       await expect.poll(() => params().has("q")).toBe(false);
+      expect(window.history.length).toBe(historyLength);
       await page
         .getByRole("button", { name: "Remove TypeScript filter" })
         .click();
@@ -413,18 +437,25 @@ describe("Static contribution site", () => {
     await expect
       .element(page.getByText("Archived", { exact: true }))
       .toBeVisible();
+    const website = page.getByRole("link", { name: "Project website" });
     await expect
-      .element(page.getByRole("link", { name: "Project website" }))
+      .element(website)
       .toHaveAttribute("href", "https://example.org/");
+    await expect.element(website).toHaveAttribute("target", "_blank");
+    await expect.element(website).toHaveAttribute("rel", "noopener noreferrer");
     await page
       .getByRole("button", { name: "Description for owner/zeta" })
       .click();
     await expect.element(page.getByText("12", { exact: true })).toBeVisible();
     await expect
       .element(page.getByText("Archived", { exact: true }))
-      .not.toBeVisible();
+      .toBeVisible();
     await page.getByRole("searchbox").fill("MIT");
     await expect.poll(names).toEqual(["owner/none"]);
+    await expect.element(website).toBeVisible();
+    await expect
+      .element(page.getByText("12", { exact: true }))
+      .not.toBeInTheDocument();
   });
   it.each([
     [{ homepage: "https://example.org/" }, "Project website"],
