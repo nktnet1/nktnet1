@@ -160,6 +160,9 @@ in `languageOverrides`. The profile uses `Markdown` for `gotenberg/awesome-goten
 and `offa/android-foss`, whose main content is Markdown. Overrides are display
 labels, not GitHub-detected languages. The language field comes from metadata
 already fetched by the CLI, so this adds no API requests during generation.
+Language badges use a local palette based on [GitHub Linguist](https://github.com/github-linguist/linguist/blob/main/lib/linguist/languages.yml)
+for common languages, with corresponding ANSI colours in terminal progress.
+Unrecognised languages use neutral grey. No extra network requests are needed.
 Language names refresh on generation, while star badges update independently. The language badge describes the repository, not necessarily the
 language of the contributed PRs.
 

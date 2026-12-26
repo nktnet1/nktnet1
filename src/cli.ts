@@ -5,6 +5,7 @@ import * as v from "valibot";
 import { cacheClient } from "./cache.ts";
 import { collect, render } from "./contributions.ts";
 import { createClient } from "./github.ts";
+import { languageStyle } from "./languages.ts";
 import {
   formatReadme,
   readConfig,
@@ -28,7 +29,7 @@ const position = (current: number, total: number) =>
 const metric = (
   label: string,
   value: string,
-  format: "cyan" | "magenta" | "gray" = "cyan",
+  format: Parameters<typeof styleText>[0] = "cyan",
 ) => `${colour("gray", `${label}:`)} ${colour(format, value)}`;
 
 export const run = async (
@@ -185,11 +186,7 @@ export const run = async (
                 metric("stars", count.format(progress.stars)),
                 metric("PRs", count.format(progress.mergedPRs)),
                 metric("score", progress.score.toFixed(2), "magenta"),
-                metric(
-                  "lang",
-                  language,
-                  progress.language === null ? "gray" : "cyan",
-                ),
+                metric("lang", language, languageStyle(language).terminal),
               ];
               const request = repositoryCacheHit
                 ? colour("gray", "[cache]")

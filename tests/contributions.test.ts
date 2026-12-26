@@ -326,7 +326,7 @@ describe("render", () => {
     );
     expect(result).toContain("| Repository | Merged PRs | Language |");
     expect(result).toContain(
-      "![C++](https://img.shields.io/static/v1?label=&message=C%2B%2B&color=007ec6&style=flat-square)",
+      "![C++](https://img.shields.io/static/v1?label=&message=C%2B%2B&color=f34b7d&style=flat-square)",
     );
     expect(
       result.match(/https:\/\/img\.shields\.io\/static\/v1/g),
@@ -347,7 +347,8 @@ describe("render", () => {
     ).toBe(
       result
         .replace("![C++]", "![Rust]")
-        .replace("message=C%2B%2B", "message=Rust"),
+        .replace("message=C%2B%2B", "message=Rust")
+        .replace("color=f34b7d", "color=dea584"),
     );
   });
 
@@ -365,7 +366,7 @@ describe("render", () => {
       items,
     );
     expect(result).toContain(
-      "![Markdown](https://img.shields.io/static/v1?label=&message=Markdown&color=007ec6&style=flat-square)",
+      "![Markdown](https://img.shields.io/static/v1?label=&message=Markdown&color=083fa1&style=flat-square)",
     );
     expect(
       result.match(/https:\/\/img\.shields\.io\/static\/v1/g),
@@ -380,16 +381,20 @@ describe("render", () => {
   });
 
   it.each([
-    ["C#", "C%23"],
-    ["Objective-C", "Objective-C"],
-    ["Jupyter Notebook", "Jupyter+Notebook"],
-    ["F# (test) | [x]", "F%23+%28test%29+%7C+%5Bx%5D"],
-  ])("encodes a primary language safely: %s", (language, encoded) => {
+    ["C#", "C%23", "7355dd"],
+    ["Objective-C", "Objective-C", "438eff"],
+    ["Jupyter Notebook", "Jupyter+Notebook", "da5b0b"],
+    ["F# (test) | [x]", "F%23+%28test%29+%7C+%5Bx%5D", "57606a"],
+    ["JavaScript", "JavaScript", "f1e05a"],
+    ["Kotlin", "Kotlin", "a97bff"],
+    ["Go", "Go", "00add8"],
+    ["constructor", "constructor", "57606a"],
+  ])("encodes a primary language safely: %s", (language, encoded, color) => {
     const result = render(config({ showLanguage: true, showStars: false }), [
       { repository: repository("other/repo", 100, { language }), numbers: [1] },
     ]);
     expect(result).toContain(
-      `https://img.shields.io/static/v1?label=&message=${encoded}&color=007ec6&style=flat-square`,
+      `https://img.shields.io/static/v1?label=&message=${encoded}&color=${color}&style=flat-square`,
     );
     expect(result.split("\n")).toHaveLength(5);
     expect(result.split("\n")[4].split("|")).toHaveLength(5);

@@ -133,7 +133,7 @@ describe("CLI", () => {
     const result = await readFile(readmePath, "utf8");
     expect(result).toContain("Language");
     expect(result).toContain(
-      "https://img.shields.io/static/v1?label=&message=TypeScript&color=007ec6&style=flat-square",
+      "https://img.shields.io/static/v1?label=&message=TypeScript&color=3178c6&style=flat-square",
     );
     expect(result).not.toContain("/stargazers");
     expect(result).not.toContain("/languages/top/");
@@ -308,11 +308,13 @@ describe("CLI", () => {
         })),
       }),
     );
-    for (const name of names) {
+    const languages = ["TypeScript", "JavaScript", "Kotlin", "Unknown", null];
+    for (const [index, name] of names.entries()) {
       fetcher.mockResolvedValueOnce(
         Response.json({
           ...(await metadata().json()),
           full_name: name,
+          language: languages[index % languages.length],
         }),
       );
     }
@@ -330,6 +332,11 @@ describe("CLI", () => {
       expect(raw).toContain("\x1b[90mPRs:\x1b[39m \x1b[36m1\x1b[39m");
       expect(raw).toContain("\x1b[90mscore:\x1b[39m \x1b[35m1.64\x1b[39m");
       expect(raw).toContain("\x1b[32mIncluded\x1b[39m\n");
+      expect(raw).toContain("\x1b[90mlang:\x1b[39m \x1b[94mTypeScript\x1b[39m");
+      expect(raw).toContain("\x1b[90mlang:\x1b[39m \x1b[93mJavaScript\x1b[39m");
+      expect(raw).toContain("\x1b[90mlang:\x1b[39m \x1b[95mKotlin\x1b[39m");
+      expect(raw).toContain("\x1b[90mlang:\x1b[39m \x1b[90mUnknown\x1b[39m");
+      expect(raw).toContain("\x1b[90mlang:\x1b[39m \x1b[90mnone\x1b[39m");
       expect(raw).not.toContain("meets thresholds");
       expect(io.out.mock.calls.flat().join("")).not.toContain("\x1b[");
     } finally {

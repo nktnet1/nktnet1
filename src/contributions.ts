@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
 import type { GitHubClient } from "./github.ts";
+import { languageStyle } from "./languages.ts";
 import type { Config, Repository } from "./schemas.ts";
 
 export interface Contribution {
@@ -242,7 +243,7 @@ export const render = (config: Config, items: Contribution[]): string => {
       cells.push(
         language === null
           ? ""
-          : `![${plain(language)}](https://img.shields.io/static/v1?${new URLSearchParams({ label: "", message: language, color: "007ec6", style: "flat-square" })})`,
+          : `![${plain(language)}](https://img.shields.io/static/v1?${new URLSearchParams({ label: "", message: language, color: languageStyle(language).badge, style: "flat-square" })})`,
       );
     }
     if (config.showDescriptions) {
