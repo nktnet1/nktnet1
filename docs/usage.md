@@ -251,7 +251,11 @@ count or primary language. The default order preserves the generated ranking.
 Sorting and filtering are local browser operations. Star badges stay dynamic and
 are not sortable without requesting extra data. Without JavaScript the full
 original table remains visible. The Pages stylesheet adapts to the system light
-or dark colour scheme and stacks full-width controls on narrow screens. The
+or dark colour scheme by default. A Theme selector offers System, Light and
+Dark. An explicit choice is saved locally in the browser and restored before
+the page stylesheet loads. System follows changes to the device preference.
+If browser storage is blocked, the selector still works for the current page.
+The stylesheet stacks full-width search and sort controls on narrow screens. The
 table wraps repository names and scrolls within its own area if necessary,
 without requiring horizontal page scrolling. Keyboard users can focus the
 table when JavaScript is enabled. The theme loads in the page head.

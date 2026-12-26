@@ -1,8 +1,21 @@
 <meta name="color-scheme" content="light dark" />
 
+<script>
+  // Apply the saved theme before the stylesheet loads to avoid a theme flash.
+  try {
+    const theme = window.localStorage.getItem("github-contributions:theme");
+    if (theme === "light" || theme === "dark") {
+      document.documentElement.setAttribute("data-theme", theme);
+    }
+  } catch {
+    // The stylesheet follows the system theme when storage is unavailable.
+  }
+</script>
+
 <link rel="stylesheet" href="{{ '/assets/contributions.css' | relative_url }}" />
 <script type="module">
-  import { enhanceContributions } from "{{ '/assets/contributions.js' | relative_url }}";
+  import { enhanceContributions, enhanceTheme } from "{{ '/assets/contributions.js' | relative_url }}";
 
+  enhanceTheme(document);
   enhanceContributions(document);
 </script>

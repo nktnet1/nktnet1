@@ -10,7 +10,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --profile-bg: #0d1117;
     --profile-fg: #e6edf3;
     --profile-muted: #9198a1;
@@ -19,6 +19,21 @@
     --profile-control-border: #6e7681;
     --profile-link: #4493f8;
   }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --profile-bg: #0d1117;
+  --profile-fg: #e6edf3;
+  --profile-muted: #9198a1;
+  --profile-border: #30363d;
+  --profile-striped: #161b22;
+  --profile-control-border: #6e7681;
+  --profile-link: #4493f8;
 }
 
 body {
@@ -44,6 +59,16 @@ body {
   color: var(--profile-muted);
 }
 
+.profile-theme {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--profile-muted);
+}
+
 .contribution-controls {
   display: flex;
   flex-wrap: wrap;
@@ -62,6 +87,7 @@ body {
   font-weight: 600;
 }
 
+.profile-theme select,
 .contribution-controls input,
 .contribution-controls select {
   box-sizing: border-box;
@@ -118,6 +144,7 @@ body {
   max-width: none;
 }
 
+.profile-theme select:focus-visible,
 .contribution-controls input:focus-visible,
 .contribution-controls select:focus-visible,
 .contribution-table:focus-visible {
@@ -130,6 +157,11 @@ body {
 }
 
 @media (max-width: 600px) {
+  .profile-theme select {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
   .contribution-controls {
     flex-direction: column;
     align-items: stretch;

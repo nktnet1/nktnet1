@@ -1,5 +1,48 @@
 // Browser-only progressive enhancement. The generated Markdown stays useful
 // without JavaScript, and no API calls are needed to browse the table.
+const themeStorageKey = "github-contributions:theme";
+const parseTheme = (value: string | null) =>
+  value === "light" || value === "dark" ? value : "system";
+
+export const enhanceTheme = (document: Document) => {
+  const label = document.createElement("label");
+  label.className = "profile-theme";
+  label.textContent = "Theme";
+  const select = document.createElement("select");
+  for (const [value, text] of [
+    ["system", "System"],
+    ["light", "Light"],
+    ["dark", "Dark"],
+  ]) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = text;
+    select.append(option);
+  }
+  label.append(select);
+  const apply = (theme: ReturnType<typeof parseTheme>) => {
+    document.documentElement.setAttribute("data-theme", theme);
+    select.value = theme;
+  };
+  let saved: string | null = null;
+  try {
+    saved = document.defaultView?.localStorage.getItem(themeStorageKey) ?? null;
+  } catch {
+    // Storage may be blocked by browser privacy settings.
+  }
+  apply(parseTheme(saved));
+  select.addEventListener("change", () => {
+    const theme = parseTheme(select.value);
+    apply(theme);
+    try {
+      document.defaultView?.localStorage.setItem(themeStorageKey, theme);
+    } catch {
+      // The selected theme still applies for the current page.
+    }
+  });
+  (document.querySelector(".markdown-body") ?? document.body).prepend(label);
+};
+
 export const enhanceContributions = (document: Document) => {
   const headings = (table: HTMLTableElement) =>
     Array.from(table.querySelectorAll("thead th"), (cell) =>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { enhanceContributions } from "../src/pages.ts";
+import { enhanceContributions, enhanceTheme } from "../src/pages.ts";
 
 // A minimal DOM fixture for the exact browser operations used by the enhancer.
 class Element {
@@ -12,6 +12,9 @@ class Element {
   attributes = new Map<string, string>();
   append = (...children: Element[]) => {
     this.children.push(...children);
+  };
+  prepend = (...children: Element[]) => {
+    this.children.unshift(...children);
   };
   addEventListener = (event: string, listener: () => void) => {
     this.listeners.set(event, listener);
@@ -145,5 +148,91 @@ describe("Pages contribution table", () => {
       searchLabel.children[0].change("input", "a/b");
       expect(status.textContent).toBe("1 of 1 repositories");
     }
+  });
+});
+
+const themeFixture = (saved: string | null, hasContainer = true) => {
+  const root = new Element();
+  const body = new Element();
+  const container = new Element();
+  const storage = {
+    getItem: vi.fn(() => saved),
+    setItem: vi.fn(),
+  };
+  const fixture = {
+    documentElement: root,
+    body,
+    defaultView: { localStorage: storage } as {
+      localStorage: typeof storage;
+    } | null,
+    querySelector: () => (hasContainer ? container : null),
+    createElement: () => new Element(),
+  };
+  return {
+    fixture,
+    document: fixture as unknown as Document,
+    root,
+    container: hasContainer ? container : body,
+    storage,
+  };
+};
+
+describe("Pages theme selector", () => {
+  it.each([
+    [null, "system"],
+    ["system", "system"],
+    ["light", "light"],
+    ["dark", "dark"],
+    ["invalid", "system"],
+  ] as const)("restores %s as %s", (saved, expected) => {
+    const { document, root, container, storage } = themeFixture(saved);
+    enhanceTheme(document);
+    const [label] = container.children;
+    const [select] = label.children;
+    expect(label.className).toBe("profile-theme");
+    expect(label.textContent).toBe("Theme");
+    expect(
+      select.children.map((option) => [option.value, option.textContent]),
+    ).toEqual([
+      ["system", "System"],
+      ["light", "Light"],
+      ["dark", "Dark"],
+    ]);
+    expect(root.attributes.get("data-theme")).toBe(expected);
+    expect(select.value).toBe(expected);
+    expect(storage.getItem).toHaveBeenCalledWith("github-contributions:theme");
+    expect(storage.setItem).not.toHaveBeenCalled();
+    for (const theme of ["light", "dark", "system", "invalid"]) {
+      select.change("change", theme);
+      const normalised = theme === "invalid" ? "system" : theme;
+      expect(root.attributes.get("data-theme")).toBe(normalised);
+      expect(select.value).toBe(normalised);
+      expect(storage.setItem).toHaveBeenLastCalledWith(
+        "github-contributions:theme",
+        normalised,
+      );
+    }
+  });
+  it("supports pages without a Markdown container or browser window", () => {
+    const { fixture, document, root, container } = themeFixture(null, false);
+    fixture.defaultView = null;
+    enhanceTheme(document);
+    expect(root.attributes.get("data-theme")).toBe("system");
+    const [select] = container.children[0].children;
+    select.change("change", "dark");
+    expect(root.attributes.get("data-theme")).toBe("dark");
+  });
+  it("keeps the selector functional when storage is unavailable", () => {
+    const { document, root, container, storage } = themeFixture(null);
+    storage.getItem.mockImplementation(() => {
+      throw new Error("Storage blocked");
+    });
+    storage.setItem.mockImplementation(() => {
+      throw new Error("Storage blocked");
+    });
+    enhanceTheme(document);
+    expect(root.attributes.get("data-theme")).toBe("system");
+    container.children[0].children[0].change("change", "light");
+    expect(root.attributes.get("data-theme")).toBe("light");
   });
 });
