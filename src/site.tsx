@@ -451,7 +451,7 @@ export const App = ({ profile }: { profile: Profile }) => {
         </fieldset>
       )}
       <output
-        className="my-3 block text-sm text-muted empty:my-6"
+        className="my-3 block text-sm text-muted empty:my-0 empty:h-6"
         aria-live="polite"
       >
         {isFiltering &&

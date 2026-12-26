@@ -404,9 +404,7 @@ describe("Static contribution site", () => {
       </NuqsTestingAdapter>,
     );
     const search = page.getByRole("searchbox");
-    await expect
-      .element(search)
-      .toHaveAttribute("placeholder", "e.g. authentication");
+    await expect.element(search).toHaveAttribute("placeholder", "e.g. auth");
     await search.fill("  OWNER  ");
     await expect
       .poll(() => [...names()].sort())
