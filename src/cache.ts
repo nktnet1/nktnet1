@@ -36,6 +36,41 @@ interface CacheOptions {
   onWarning: () => void;
 }
 
+// Share repository lookups for a single generation, including refreshes and
+// runs without a persistent cache. Known aliases share the canonical entry.
+export const reuseRepositoryRequests = (
+  client: GitHubClient,
+  onReuse: () => void,
+): GitHubClient => {
+  const requests = new Map<string, ReturnType<GitHubClient["repository"]>>();
+  return {
+    ...client,
+    repository: (name) => {
+      const key = name.toLowerCase();
+      const existing = requests.get(key);
+      if (existing !== undefined) {
+        onReuse();
+        return existing;
+      }
+      const pending = client.repository(name).then(
+        (repository) => {
+          const canonical = repository.full_name.toLowerCase();
+          if (!requests.has(canonical)) {
+            requests.set(canonical, pending);
+          }
+          return repository;
+        },
+        (error: unknown) => {
+          requests.delete(key);
+          throw error;
+        },
+      );
+      requests.set(key, pending);
+      return pending;
+    },
+  };
+};
+
 export const cacheClient = (
   client: GitHubClient,
   options: CacheOptions,

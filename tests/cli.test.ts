@@ -573,10 +573,9 @@ describe("CLI", () => {
       .mockResolvedValueOnce(repo("other/few", 500))
       .mockResolvedValueOnce(repo("other/small", 5))
       .mockResolvedValueOnce(repo("other/curated", 10))
-      .mockResolvedValueOnce(repo("other/curated", 10))
       .mockResolvedValueOnce(repo("other/private", 5, true));
     expect(await run(args("generate"), {}, fetcher, io)).toBe(0);
-    expect(fetcher).toHaveBeenCalledTimes(6);
+    expect(fetcher).toHaveBeenCalledTimes(5);
     const log = logs(io);
     expect(log).toContain(
       "[skip] other/skip | Excluded (excluded repository, metadata skipped)\n    PRs: 2\n",
@@ -596,6 +595,7 @@ describe("CLI", () => {
     expect(log).toMatch(
       /other\/alias -> other\/curated \(\d+\.\d{2}s\) \| Included \(star exception\) \| Low priority\n {4}stars: 10 \| PRs: 2 \| score: 2\.00 \| lang: none\n/,
     );
+    expect(log).toContain("other/curated [cache] | Included (star exception)");
     expect(log).toMatch(/other\/private .* \| Excluded \(not public\)/);
     expect(log).toContain("Rendering 1 matching repositories, 2 merged PRs");
     expect(io.out.mock.calls.flat().join("")).toContain(
@@ -746,12 +746,16 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
   const fetcher = fetchFixture()
     .mockResolvedValueOnce(
       Response.json({
-        total_count: 1,
+        total_count: 2,
         incomplete_results: false,
         items: [
           {
             repository_url: "https://api.github.com/repos/other/example",
             number: 11,
+          },
+          {
+            repository_url: "https://api.github.com/repos/other/issue-only",
+            number: 8,
           },
         ],
       }),
@@ -760,7 +764,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
       Response.json({
         data: {
           search: {
-            discussionCount: 1,
+            discussionCount: 2,
             pageInfo: { hasNextPage: false, endCursor: null },
             nodes: [
               {
@@ -770,14 +774,48 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
                   visibility: "PUBLIC",
                 },
               },
+              {
+                number: 19,
+                repository: {
+                  nameWithOwner: "other/discussion-only",
+                  visibility: "PUBLIC",
+                },
+              },
             ],
           },
         },
       }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        full_name: "other/issue-only",
+        private: false,
+        visibility: "public",
+        stargazers_count: 0,
+        language: "Rust",
+        description: "Issue project",
+        topics: ["cli"],
+        license: { name: "MIT License", spdx_id: "MIT" },
+        homepage: "https://example.org/",
+        forks_count: 5,
+        archived: false,
+        pushed_at: "2026-01-02T03:04:05Z",
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        full_name: "other/discussion-only",
+        private: false,
+        visibility: "public",
+        stargazers_count: 42,
+        language: "Go",
+        description: null,
+        topics: [],
+      }),
     );
   expect(await run(args("generate"), env, fetcher, io)).toBe(0);
   expect(io.out.mock.calls.flat().join("")).toContain(
-    "<summary>Issues (1)</summary>",
+    "<summary>Issues (2)</summary>",
   );
   expect(await readFile(readmePath, "utf8")).toBe(original);
   await expect(
@@ -797,7 +835,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     "**1 external repository** &middot; **1 merged PR**",
   );
   const [prSection, activitySection] = readme.split(
-    "<details>\n<summary>Issues (1)</summary>",
+    "<details>\n<summary>Issues (2)</summary>",
   );
   expect(prSection).not.toContain("Discussions");
   expect(prSection).not.toContain("Issues");
@@ -805,7 +843,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
   expect(activitySection).toContain(
     "[1](https://github.com/other/example/issues?q=is%3Aissue+author%3Anktnet1)",
   );
-  expect(activitySection).toContain("<summary>Discussions (1)</summary>");
+  expect(activitySection).toContain("<summary>Discussions (2)</summary>");
   expect(activitySection).toMatch(/\| Repository\s*\|\s*Discussions\s*\|/);
   expect(activitySection).toContain(
     "[1](https://github.com/other/example/discussions?discussions_q=author%3Anktnet1)",
@@ -815,9 +853,38 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
   const data = JSON.parse(await readFile(path, "utf8"));
   expect(data.activity).toEqual([
     { name: "other/example", issues: [11], discussions: [15] },
+    {
+      name: "other/discussion-only",
+      issues: [],
+      discussions: [19],
+      metadata: {
+        stars: 42,
+        language: "Go",
+        description: null,
+        topics: [],
+      },
+    },
+    {
+      name: "other/issue-only",
+      issues: [8],
+      discussions: [],
+      metadata: {
+        stars: 0,
+        language: "Rust",
+        description: "Issue project",
+        topics: ["cli"],
+        license: "MIT",
+        homepage: "https://example.org/",
+        forks: 5,
+        archived: false,
+        pushedAt: "2026-01-02T03:04:05Z",
+      },
+    },
   ]);
+  expect(data.repositories).toHaveLength(1);
   expect(data.repositories[0].mergedPRs).toBe(1);
-  expect(logs(io)).toContain("1 repositories with other activity");
+  expect(fetcher).toHaveBeenCalledTimes(6);
+  expect(logs(io)).toContain("3 repositories with other activity");
   const offline = vi.fn<typeof fetch>();
   expect(
     await run(args("generate", "--write", "--offline"), env, offline, io),
@@ -828,6 +895,138 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
   expect(await readFile(readmePath, "utf8")).toBe(readme);
   expect(JSON.parse(await readFile(path, "utf8"))).toEqual(data);
 });
+
+it.each([
+  { ttl: 21600, flags: ["--refresh"] },
+  { ttl: 0, flags: [] },
+])(
+  "reuses repository requests across contribution types with TTL $ttl and flags $flags",
+  async ({ ttl, flags }) => {
+    await writeFile(
+      configPath,
+      JSON.stringify({
+        username: "nktnet1",
+        trackActivity: true,
+        cacheTtlSeconds: ttl,
+        minimumStars: 100,
+      }),
+    );
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          total_count: 2,
+          incomplete_results: false,
+          items: [
+            {
+              repository_url: "https://api.github.com/repos/old/alias",
+              number: 1,
+            },
+            {
+              repository_url: "https://api.github.com/repos/other/small",
+              number: 2,
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          full_name: "other/canonical",
+          private: false,
+          visibility: "public",
+          description: null,
+          stargazers_count: 100,
+          language: "Go",
+          topics: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          full_name: "other/small",
+          private: false,
+          visibility: "public",
+          description: null,
+          stargazers_count: 0,
+          language: "Rust",
+          topics: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          total_count: 2,
+          incomplete_results: false,
+          items: [
+            {
+              repository_url: "https://api.github.com/repos/OTHER/CANONICAL",
+              number: 3,
+            },
+            {
+              repository_url: "https://api.github.com/repos/other/small",
+              number: 4,
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          data: {
+            search: {
+              discussionCount: 1,
+              pageInfo: { hasNextPage: false, endCursor: null },
+              nodes: [
+                {
+                  number: 5,
+                  repository: {
+                    nameWithOwner: "other/small",
+                    visibility: "PUBLIC",
+                  },
+                },
+              ],
+            },
+          },
+        }),
+      );
+    expect(
+      await run(
+        args("generate", "--write", ...flags),
+        { GH_TOKEN: "token" },
+        fetcher,
+        output(),
+      ),
+    ).toBe(0);
+    expect(fetcher).toHaveBeenCalledTimes(5);
+    expect(
+      fetcher.mock.calls
+        .map(([url]) => String(url))
+        .filter((url) => url.includes("/repos/")),
+    ).toEqual([
+      "https://api.github.com/repos/old/alias",
+      "https://api.github.com/repos/other/small",
+    ]);
+    const snapshot = JSON.parse(
+      await readFile(join(directory, "contributions-data.json"), "utf8"),
+    );
+    expect(snapshot.repositories).toEqual([
+      {
+        name: "other/canonical",
+        mergedPRs: 1,
+        stars: 100,
+        language: "Go",
+        description: null,
+        topics: [],
+      },
+    ]);
+    expect(snapshot.activity).toEqual([
+      {
+        name: "other/small",
+        issues: [4],
+        discussions: [5],
+        metadata: { stars: 0, language: "Rust", description: null, topics: [] },
+      },
+      { name: "other/canonical", issues: [3], discussions: [] },
+    ]);
+  },
+);
 
 it("does not overwrite either artifact when activity collection fails", async () => {
   await writeFile(

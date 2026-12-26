@@ -3,7 +3,7 @@ import { stripVTControlCharacters, styleText } from "node:util";
 import { Command, CommanderError } from "commander";
 import * as v from "valibot";
 import { collectActivity } from "./activity.ts";
-import { cacheClient } from "./cache.ts";
+import { cacheClient, reuseRepositoryRequests } from "./cache.ts";
 import { collect, render } from "./contributions.ts";
 import { createClient } from "./github.ts";
 import { languageStyle } from "./languages.ts";
@@ -156,7 +156,10 @@ export const run = async (
               `\n  ${colour("yellow", "Warning:")} could not write local cache\n`,
             ),
         });
-        const items = await collect(config, cached, (progress) => {
+        const shared = reuseRepositoryRequests(cached, () => {
+          repositoryCacheHit = true;
+        });
+        const items = await collect(config, shared, (progress) => {
           switch (progress.kind) {
             case "skipped":
               step(
@@ -240,7 +243,7 @@ export const run = async (
             "Searching",
             `authored issues and discussions for ${config.username}`,
           );
-          activity = await collectActivity(config, cached);
+          activity = await collectActivity(config, shared);
           stage(
             "Collected",
             `${count.format(activity.length)} repositories with other activity`,

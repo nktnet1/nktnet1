@@ -72,6 +72,66 @@ describe("Separate contribution rows", () => {
       repositoryRows({ ...profile, repositories: [], activity: [] }),
     ).toEqual([]);
   });
+  it("uses activity metadata for repositories outside the ranked PR snapshot, including zero stars", () => {
+    const details = {
+      stars: 0,
+      language: "Rust",
+      description: "Distributed database",
+      topics: ["storage"],
+      license: "MIT",
+      homepage: "https://example.org/",
+      forks: 3,
+      archived: false,
+      pushedAt: "2026-01-02T03:04:05Z",
+    };
+    const rows = repositoryRows({
+      ...profile,
+      activity: [
+        {
+          name: "OWNER/beta",
+          issues: [3, 2],
+          discussions: [4],
+          metadata: details,
+        },
+        {
+          name: "other/issue-only",
+          issues: [7],
+          discussions: [],
+          metadata: details,
+        },
+        {
+          name: "other/discussion-only",
+          issues: [],
+          discussions: [8],
+          metadata: { ...details, stars: 25 },
+        },
+      ],
+    });
+    expect(rows[0]).toEqual({
+      ...profile.repositories[0],
+      issues: [3, 2],
+      discussions: [4],
+    });
+    expect(rows[2]).toEqual({
+      name: "other/issue-only",
+      mergedPRs: 0,
+      issues: [7],
+      discussions: [],
+      ...details,
+    });
+    expect(rows[3]).toMatchObject({
+      name: "other/discussion-only",
+      stars: 25,
+      language: "Rust",
+    });
+    expect(names(filterContributionType(rows, "prs"))).toEqual([
+      "owner/Beta",
+      "owner/pr-only",
+    ]);
+    const find = createRepositorySearch(filterContributionType(rows, "issues"));
+    expect(names(find("storage", ["Rust"]))).toEqual(["other/issue-only"]);
+    expect(names(find("MIT", ["Rust"]))).toEqual(["other/issue-only"]);
+  });
   it("keeps each table separate and preserves PR ranking", () => {
     const rows = repositoryRows(profile);
     expect(names(filterContributionType(rows, "prs"))).toEqual([

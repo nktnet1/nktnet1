@@ -782,6 +782,86 @@ describe("Separate contribution tabs", () => {
       .poll(names)
       .toEqual(["owner/beta", "other/alpha", "owner/none", "owner/zeta"]);
   });
+  it("shows repository stars, languages and details for activity-only repositories", async () => {
+    await render(
+      <NuqsTestingAdapter hasMemory searchParams="?view=issues">
+        <App
+          profile={{
+            ...withActivity,
+            activity: [
+              { name: "owner/beta", issues: [12, 7], discussions: [3] },
+              {
+                name: "other/issue-only",
+                issues: [8],
+                discussions: [],
+                metadata: {
+                  stars: 0,
+                  language: "Rust",
+                  description: "Distributed storage",
+                  topics: ["storage"],
+                  license: "MIT",
+                  forks: 2,
+                },
+              },
+              {
+                name: "other/discussion-only",
+                issues: [],
+                discussions: [9, 10],
+                metadata: {
+                  stars: 250,
+                  language: "Python",
+                  description: "Community project",
+                  topics: [],
+                },
+              },
+            ],
+          }}
+        />
+      </NuqsTestingAdapter>,
+    );
+    const issueRow = page.getByRole("row").filter({
+      has: page.getByRole("link", { name: "other/issue-only", exact: true }),
+    });
+    await expect
+      .element(issueRow.getByRole("img", { name: "0 stars at last refresh" }))
+      .toBeVisible();
+    await expect
+      .element(issueRow.getByText("Rust", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByText("—", { exact: true }))
+      .not.toBeInTheDocument();
+    await issueRow
+      .getByRole("button", { name: "Description for other/issue-only" })
+      .click();
+    await expect
+      .element(page.getByText("Distributed storage", { exact: true }))
+      .toBeVisible();
+    await expect.element(page.getByText("MIT", { exact: true })).toBeVisible();
+    await column("Stars").click();
+    await expect.poll(names).toEqual(["other/issue-only", "owner/beta"]);
+    await page.getByRole("searchbox").fill("storage");
+    await expect.poll(names).toEqual(["other/issue-only"]);
+    await page.getByRole("searchbox").fill("");
+    await tab("Discussions").click();
+    const discussionRow = page.getByRole("row").filter({
+      has: page.getByRole("link", {
+        name: "other/discussion-only",
+        exact: true,
+      }),
+    });
+    await expect
+      .element(
+        discussionRow.getByRole("img", { name: "250 stars at last refresh" }),
+      )
+      .toBeVisible();
+    await expect
+      .element(discussionRow.getByText("Python", { exact: true }))
+      .toBeVisible();
+    await page.getByRole("button", { name: "Languages" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Python" }).click();
+    await expect.poll(names).toEqual(["other/discussion-only"]);
+  });
   it("sorts and searches the active tab, ignores incompatible sorts, and retains compatible language filters", async () => {
     const onUrlUpdate = vi.fn();
     await render(

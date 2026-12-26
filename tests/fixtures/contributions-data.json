@@ -24,7 +24,18 @@
     {
       "name": "owner/activity-only",
       "issues": [],
-      "discussions": [7]
+      "discussions": [7],
+      "metadata": {
+        "stars": 27,
+        "language": "Rust",
+        "description": "Synthetic discussion-only project",
+        "topics": ["community"],
+        "license": "MIT",
+        "homepage": "https://example.org/",
+        "forks": 2,
+        "archived": false,
+        "pushedAt": "2026-01-02T03:04:05Z"
+      }
     }
   ]
 }

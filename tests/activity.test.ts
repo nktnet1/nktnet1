@@ -55,22 +55,50 @@ describe("Other activity collection", () => {
       repository: vi.fn(async (name: string) => {
         switch (name) {
           case "legacy/alias":
-            return repository("other/Beta");
+            return repository("other/Beta", { stargazers_count: 99 });
           case "other/private":
             return repository(name, { private: true });
           case "other/internal":
             return repository(name, { visibility: "internal" });
           case "old/owned":
             return repository("example/owned");
+          case "other/issue-only":
+            return repository(name, { stargazers_count: 7, language: "Rust" });
+          case "other/discussion-only":
+            return repository(name, {
+              stargazers_count: 0,
+              description: "Community project",
+            });
           default:
             return repository(name);
         }
       }),
     };
     expect(await collectActivity(config, client)).toEqual([
-      { name: "other/Beta", issues: [2, 1], discussions: [3, 1] },
-      { name: "other/discussion-only", issues: [], discussions: [4] },
-      { name: "other/issue-only", issues: [5], discussions: [] },
+      {
+        name: "other/Beta",
+        repository: repository("other/Beta"),
+        issues: [2, 1],
+        discussions: [3, 1],
+      },
+      {
+        name: "other/discussion-only",
+        repository: repository("other/discussion-only", {
+          stargazers_count: 0,
+          description: "Community project",
+        }),
+        issues: [],
+        discussions: [4],
+      },
+      {
+        name: "other/issue-only",
+        repository: repository("other/issue-only", {
+          stargazers_count: 7,
+          language: "Rust",
+        }),
+        issues: [5],
+        discussions: [],
+      },
     ]);
     expect(client.searchIssues).toHaveBeenCalledWith("example");
     expect(client.searchDiscussions).toHaveBeenCalledWith("example");

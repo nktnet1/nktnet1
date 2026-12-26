@@ -99,7 +99,7 @@ describe("configuration", () => {
       showDescriptions: false,
       showStars: true,
       showLanguage: false,
-      cacheTtlSeconds: 3600,
+      cacheTtlSeconds: 21600,
       languageOverrides: {},
       maxPRLinks: 0,
     });
@@ -110,7 +110,21 @@ describe("configuration", () => {
     await writeFile(path, JSON.stringify({ username: "nktnet1", pagesUrl }));
     expect((await readConfig(path)).pagesUrl).toBe(pagesUrl);
   });
+  it.each([0, 60, 86400])(
+    "accepts a custom cache TTL of %i seconds",
+    async (cacheTtlSeconds) => {
+      const path = join(directory, "config.json");
+      await writeFile(
+        path,
+        JSON.stringify({ username: "example", cacheTtlSeconds }),
+      );
+      expect((await readConfig(path)).cacheTtlSeconds).toBe(cacheTtlSeconds);
+    },
+  );
   it.each([
+    { username: "ok", cacheTtlSeconds: -1 },
+    { username: "ok", cacheTtlSeconds: 1.5 },
+    { username: "ok", cacheTtlSeconds: "21600" },
     { username: "a b" },
     { username: "ok", pagesUrl: "javascript:alert(1)" },
     { username: "ok", pagesUrl: "/contributions/" },

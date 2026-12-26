@@ -26,6 +26,7 @@ export const repositoryRows = (profile: Profile): RepositoryRow[] => {
       language: null,
       description: null,
       topics: [],
+      ...activity.metadata,
     };
     rows.set(key, {
       ...repo,

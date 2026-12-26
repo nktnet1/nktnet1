@@ -111,7 +111,7 @@ defaults shown below. The names in the lists are examples. The checked-in
   "showDescriptions": false,
   "showStars": true,
   "showLanguage": false,
-  "cacheTtlSeconds": 3600,
+  "cacheTtlSeconds": 21600,
   "languageOverrides": { "example-org/docs": "Markdown" },
   "maxPRLinks": 0
 }
@@ -134,7 +134,7 @@ defaults shown below. The names in the lists are examples. The checked-in
 | `showDescriptions`          | Include an optional description column (default `false`).                                                                                                                                                                   |
 | `showStars`                 | Include live Shields.io star badges (default `true`).                                                                                                                                                                       |
 | `showLanguage`              | Include Shields.io primary-language name badges (default `false`, enabled in the profile configuration).                                                                                                                    |
-| `cacheTtlSeconds`           | Cache lifetime in seconds (default `3600`). Set to `0` to disable reads and writes.                                                                                                                                         |
+| `cacheTtlSeconds`           | Cache lifetime in seconds (default `21600`, six hours). Set to `0` to disable reads and writes.                                                                                                                             |
 | `languageOverrides`         | Map of canonical `owner/repo` names to explicit display labels, matched case-insensitively (default `{}`).                                                                                                                  |
 | `maxPRLinks`                | Integer from 0 to 100, default `0`. Positive values add a column of individual PR links, highest numbers first.                                                                                                             |
 
@@ -218,7 +218,7 @@ pnpm contributions --help
 
 Successful, complete PR, issue and discussion searches and public repository metadata are cached in
 `.cache/github-contributions/` next to the configuration file. Entries normally expire
-individually after `cacheTtlSeconds` (one hour by default). Repeated previews,
+individually after `cacheTtlSeconds` (six hours by default). Repeated previews,
 README generation reuses fresh entries, so adjusting filters,
 sorting or language labels does not require fetching the same data again.
 Progress logs identify cache hits with `[cache]` instead of elapsed times or
@@ -236,9 +236,13 @@ pnpm contributions generate --write --refresh
 ```
 
 `--refresh` bypasses cache reads and replaces entries on successful fetches.
-Set `cacheTtlSeconds` to `0` to disable caching entirely, or delete the local
-cache directory to discard saved entries. The scheduled workflow uses
-`--refresh` to request current data.
+Set `cacheTtlSeconds` in your contribution configuration to any non-negative
+integer in seconds (for example, `3600` for one hour or `86400` for one day).
+Set it to `0` to disable the persistent cache, or delete the local cache directory
+to discard saved entries. The scheduled workflow uses
+`--refresh` to request current data. Within each generation, PRs, issues and
+discussions share repository lookups, including known canonical names, even
+with `--refresh` or persistent caching disabled.
 
 For explicit cache-only generation, even after the usual TTL expires, use:
 
@@ -305,8 +309,7 @@ also collects issues opened and discussions started by the configured user, in
 public external repositories. Both open and closed items are counted. Comments,
 replies, reviews, and unmerged PRs are not counted. The activity collection honours
 owner and repository exclusions but not the minimum stars or merged PR thresholds,
-so repositories with no merged PRs can appear here. Only repository names and item
-numbers are published. The README shows separate, collapsed **Issues** and
+so repositories with no merged PRs can appear here. Only public repository details and contribution item numbers are published. The README shows separate, collapsed **Issues** and
 **Discussions** tables with a total in each heading and linked per-repository
 counts. Empty categories are omitted. Each count links directly to the
 repository's GitHub issues or discussions search filtered by author, rather
@@ -316,8 +319,13 @@ Pages offers three separate tabs: **Pull requests** (default), **Issues**, and
 **Discussions**. Each shows only repositories with contributions of that type,
 with its own total and sortable count column. The activity tabs rank by their
 own count, then repository name; the original PR ranking is unchanged. Search,
-language filters and compatible sorts remain shared. Repository metadata is
-shown where available in the PR snapshot. The selected tab is shared via
+language filters and compatible sorts remain shared. Repository metadata is collected independently of PR eligibility: stars,
+primary language, descriptions, topics, licence, website, forks, archived status
+and last push date are retained for activity-only repositories as well. The same
+public repository cache, validation and language overrides apply to every tab.
+Metadata is stored only once for repositories shared with the PR snapshot.
+Older snapshots without activity metadata still render; regenerate to populate
+the missing details. The selected tab is shared via
 `?view=issues` or `?view=discussions`; the default PR tab removes the parameter.
 Legacy `?view=activity` opens Issues, and old `types` selections resolve to the
 first selected tab in PR, Issues, Discussions order (or PRs if none). This is

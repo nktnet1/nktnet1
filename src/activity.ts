@@ -1,7 +1,9 @@
 import type { GitHubClient } from "./github.ts";
-import type { Activity, Config, PullRequest } from "./schemas.ts";
+import type { Activity, Config, PullRequest, Repository } from "./schemas.ts";
 
 type ActivityKind = "issues" | "discussions";
+type ActivityEntry = Omit<Activity[number], "metadata">;
+export type CollectedActivity = (ActivityEntry & { repository: Repository })[];
 
 // Other activity is independent of PR thresholds, rankings and repository tiers.
 export const collectActivity = async (
@@ -10,7 +12,7 @@ export const collectActivity = async (
     GitHubClient,
     "searchIssues" | "searchDiscussions" | "repository"
   >,
-): Promise<Activity> => {
+): Promise<CollectedActivity> => {
   const owners = new Set(
     [config.username, ...config.excludeOwners].map((name) =>
       name.toLowerCase(),
@@ -23,7 +25,7 @@ export const collectActivity = async (
     const key = name.toLowerCase();
     return !owners.has(key.split("/")[0]) && !excluded.has(key);
   };
-  const groups = new Map<string, Activity[number]>();
+  const groups = new Map<string, ActivityEntry>();
   const add = (items: PullRequest[], kind: ActivityKind) => {
     for (const { repository_url: name, number } of items) {
       if (!allowed(name)) {
@@ -39,7 +41,7 @@ export const collectActivity = async (
   add(await client.searchDiscussions(config.username), "discussions");
 
   // Recheck visibility and exclusions after resolving renamed repositories.
-  const canonical = new Map<string, Activity[number]>();
+  const canonical = new Map<string, CollectedActivity[number]>();
   for (const group of groups.values()) {
     const repo = await client.repository(group.name);
     if (
@@ -52,6 +54,7 @@ export const collectActivity = async (
     const key = repo.full_name.toLowerCase();
     const existing = canonical.get(key) ?? {
       name: repo.full_name,
+      repository: repo,
       issues: [],
       discussions: [],
     };
