@@ -2,7 +2,8 @@ import { dirname, join } from "node:path";
 import { stripVTControlCharacters, styleText } from "node:util";
 import { Command, CommanderError } from "commander";
 import * as v from "valibot";
-import { cacheClient } from "./cache.ts";
+import { collectActivity } from "./activity.ts";
+import { cacheClient, reuseRepositoryRequests } from "./cache.ts";
 import { collect, render } from "./contributions.ts";
 import { createClient } from "./github.ts";
 import { languageStyle } from "./languages.ts";
@@ -144,8 +145,10 @@ export const run = async (
           onHit: (kind) => {
             if (kind === "search") {
               step("[cache]", "merged PR search\n");
-            } else {
+            } else if (kind === "repository") {
               repositoryCacheHit = true;
+            } else {
+              step("[cache]", `${kind} search\n`);
             }
           },
           onWarning: () =>
@@ -153,7 +156,10 @@ export const run = async (
               `\n  ${colour("yellow", "Warning:")} could not write local cache\n`,
             ),
         });
-        const items = await collect(config, cached, (progress) => {
+        const shared = reuseRepositoryRequests(cached, () => {
+          repositoryCacheHit = true;
+        });
+        const items = await collect(config, shared, (progress) => {
           switch (progress.kind) {
             case "skipped":
               step(
@@ -226,13 +232,25 @@ export const run = async (
           "Rendering",
           `${colour("cyan", count.format(items.length))} matching repositories, ${colour("cyan", count.format(totalPRs))} merged PRs`,
         );
-        const markdown = render(config, items);
+        if (parsed.write && items.length === 0 && !parsed.allowEmpty) {
+          throw new Error(
+            "No matching contributions. README was not updated. Check token access and filters, retry with --refresh, or use --allow-empty if intentional.",
+          );
+        }
+        let activity: Awaited<ReturnType<typeof collectActivity>> | undefined;
+        if (config.trackActivity) {
+          stage(
+            "Searching",
+            `authored issues and discussions for ${config.username}`,
+          );
+          activity = await collectActivity(config, shared);
+          stage(
+            "Collected",
+            `${count.format(activity.length)} repositories with other activity`,
+          );
+        }
+        const markdown = render(config, items, activity);
         if (parsed.write) {
-          if (items.length === 0 && !parsed.allowEmpty) {
-            throw new Error(
-              "No matching contributions. README was not updated. Check token access and filters, retry with --refresh, or use --allow-empty if intentional.",
-            );
-          }
           stage(
             "Formatting",
             `${stripVTControlCharacters(parsed.readme)} with Biome`,
@@ -247,7 +265,7 @@ export const run = async (
           stage("Writing", stripVTControlCharacters(profilePath));
           const profileChanged = await writeProfile(
             profilePath,
-            createProfile(config, items),
+            createProfile(config, items, activity),
           );
           io.err(
             profileChanged

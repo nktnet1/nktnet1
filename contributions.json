@@ -30,15 +30,17 @@
     "gianklug/wearewaylandnow"
   ],
   "minimumMergedPRs": 1,
+  "trackActivity": true,
   "sortBy": "weighted",
   "showDescriptions": false,
   "showStars": true,
   "showLanguage": true,
-  "cacheTtlSeconds": 3600,
+  "cacheTtlSeconds": 21600,
   "languageOverrides": {
     "awesome-selfhosted/awesome-selfhosted-data": "YAML",
     "gotenberg/awesome-gotenberg": "Markdown",
-    "offa/android-foss": "Markdown"
+    "offa/android-foss": "Markdown",
+    "InteractionDesignFoundation/add-event-to-calendar-docs": "Markdown"
   },
   "maxPRLinks": 0
 }

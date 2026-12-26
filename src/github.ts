@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import * as v from "valibot";
 import {
+  DiscussionSearchSchema,
   LoginSchema,
   type PullRequest,
   RepositoryNameSchema,
@@ -78,11 +79,14 @@ export const createClient = (
   onRetry?: (attempt: number, delayMs: number, reason: string) => void,
   wait: (delayMs: number) => Promise<unknown> = sleep,
 ) => {
-  const get = async (path: string) => {
+  const request = async (path: string, body?: object) => {
     const headers = new Headers({
       Accept: "application/vnd.github+json",
       "User-Agent": "github-contributions",
     });
+    if (body !== undefined) {
+      headers.set("Content-Type", "application/json");
+    }
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
@@ -93,6 +97,9 @@ export const createClient = (
       try {
         const response = await fetcher(`${api}${path}`, {
           headers,
+          ...(body === undefined
+            ? {}
+            : { method: "POST", body: JSON.stringify(body) }),
           signal: AbortSignal.timeout(30_000),
         });
         if (response.ok) {
@@ -121,66 +128,160 @@ export const createClient = (
     }
   };
 
-  return {
-    search: async (username: string): Promise<PullRequest[]> => {
-      const login = v.parse(LoginSchema, username);
-      const query = `is:pr is:merged is:public author:${login} -user:${login}`;
-      const getPage = async (page: number) => {
-        const params = new URLSearchParams({
-          q: query,
-          per_page: String(pageSize),
-          page: String(page),
-          sort: "created",
-          order: "asc",
-        });
-        const result = v.parse(
-          SearchSchema,
-          await get(`/search/issues?${params}`),
+  const searchItems = async (
+    username: string,
+    kind: "pr" | "issue",
+  ): Promise<PullRequest[]> => {
+    const login = v.parse(LoginSchema, username);
+    const query = `${kind === "pr" ? "is:pr is:merged" : "is:issue"} is:public author:${login} -user:${login}`;
+    const getPage = async (page: number) => {
+      const params = new URLSearchParams({
+        q: query,
+        per_page: String(pageSize),
+        page: String(page),
+        sort: "created",
+        order: "asc",
+      });
+      const result = v.parse(
+        SearchSchema,
+        await request(`/search/issues?${params}`),
+      );
+      if (result.incomplete_results) {
+        throw new Error(
+          "GitHub returned incomplete search results; README was not updated. Retry later.",
         );
-        if (result.incomplete_results) {
-          throw new Error(
-            "GitHub returned incomplete search results; README was not updated. Retry later.",
-          );
-        }
-        if (result.total_count > searchLimit) {
-          throw new Error(
-            "GitHub search exceeds its 1,000-result limit. Partition the search before generating a complete list.",
-          );
-        }
-        return result;
-      };
-      const firstStarted = performance.now();
-      const first = await getPage(1);
-      const total = first.total_count;
-      const items = [...first.items];
-      const pages = Math.max(1, Math.ceil(total / pageSize));
+      }
+      if (result.total_count > searchLimit) {
+        throw new Error(
+          "GitHub search exceeds its 1,000-result limit. Partition the search before generating a complete list.",
+        );
+      }
+      return result;
+    };
+    const firstStarted = performance.now();
+    const first = await getPage(1);
+    const total = first.total_count;
+    const items = [...first.items];
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    if (kind === "pr") {
       onPage?.(1, pages, items.length, total, performance.now() - firstStarted);
-      for (let page = 2; page <= pages; page += 1) {
-        const started = performance.now();
-        const next = await getPage(page);
-        if (next.total_count !== total) {
-          throw new Error(
-            "Search results changed during pagination; retry generation.",
-          );
-        }
-        items.push(...next.items);
+    }
+    for (let page = 2; page <= pages; page += 1) {
+      const started = performance.now();
+      const next = await getPage(page);
+      if (next.total_count !== total) {
+        throw new Error(
+          "Search results changed during pagination; retry generation.",
+        );
+      }
+      items.push(...next.items);
+      if (kind === "pr") {
         onPage?.(page, pages, items.length, total, performance.now() - started);
       }
-      const keys = new Set(
-        items.map(
-          (item) => `${item.repository_url.toLowerCase()}#${item.number}`,
-        ),
+    }
+    const keys = new Set(
+      items.map(
+        (item) => `${item.repository_url.toLowerCase()}#${item.number}`,
+      ),
+    );
+    if (items.length !== total || keys.size !== total) {
+      throw new Error(
+        "Search pagination returned missing or duplicate results; retry generation.",
       );
-      if (items.length !== total || keys.size !== total) {
+    }
+    return items;
+  };
+
+  const searchDiscussions = async (
+    username: string,
+  ): Promise<PullRequest[]> => {
+    const login = v.parse(LoginSchema, username);
+    if (!token) {
+      throw new Error(
+        "Tracking discussions requires GH_TOKEN or GITHUB_TOKEN with public Discussions read access.",
+      );
+    }
+    const query = `is:public author:${login} -user:${login}`;
+    const items: PullRequest[] = [];
+    const keys = new Set<string>();
+    const cursors = new Set<string>();
+    let after: string | null = null;
+    let total: number | undefined;
+    for (;;) {
+      const result: v.InferOutput<typeof DiscussionSearchSchema> = v.parse(
+        DiscussionSearchSchema,
+        await request("/graphql", {
+          query: `query AuthoredDiscussions($query: String!, $after: String) {
+          search(query: $query, type: DISCUSSION, first: 100, after: $after) {
+            discussionCount
+            pageInfo { hasNextPage endCursor }
+            nodes { ... on Discussion { number repository { nameWithOwner visibility } } }
+          }
+        }`,
+          variables: { query, after },
+        }),
+      );
+      if (result.errors.length > 0 || !result.data) {
         throw new Error(
-          "Search pagination returned missing or duplicate results; retry generation.",
+          "GitHub Discussions search failed; check token access and rate limits.",
         );
       }
-      return items;
-    },
+      const { discussionCount, nodes, pageInfo } = result.data.search;
+      if (discussionCount > searchLimit) {
+        throw new Error(
+          "GitHub Discussions search exceeds its 1,000-result limit. Partition the search before generating a complete list.",
+        );
+      }
+      total ??= discussionCount;
+      if (total !== discussionCount) {
+        throw new Error(
+          "Discussion search results changed during pagination; retry generation.",
+        );
+      }
+      for (const node of nodes) {
+        const name = node.repository.nameWithOwner;
+        const key = `${name.toLowerCase()}#${node.number}`;
+        if (keys.has(key)) {
+          throw new Error(
+            "Discussion pagination returned duplicate results; retry generation.",
+          );
+        }
+        keys.add(key);
+        if (node.repository.visibility === "PUBLIC") {
+          items.push({ repository_url: name, number: node.number });
+        }
+      }
+      if (!pageInfo.hasNextPage) {
+        break;
+      }
+      if (
+        !pageInfo.endCursor ||
+        cursors.has(pageInfo.endCursor) ||
+        keys.size >= discussionCount ||
+        nodes.length === 0
+      ) {
+        throw new Error(
+          "Discussion pagination returned an invalid cursor or result count; retry generation.",
+        );
+      }
+      after = pageInfo.endCursor;
+      cursors.add(after);
+    }
+    if (keys.size !== total) {
+      throw new Error(
+        "Discussion pagination returned missing results; retry generation.",
+      );
+    }
+    return items;
+  };
+
+  return {
+    search: (username: string) => searchItems(username, "pr"),
+    searchIssues: (username: string) => searchItems(username, "issue"),
+    searchDiscussions,
     repository: async (name: string) => {
       const safeName = v.parse(RepositoryNameSchema, name);
-      return v.parse(RepositorySchema, await get(`/repos/${safeName}`));
+      return v.parse(RepositorySchema, await request(`/repos/${safeName}`));
     },
   };
 };

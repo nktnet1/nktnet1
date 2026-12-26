@@ -12,7 +12,6 @@ import {
   ArrowDownUp,
   ArrowUp,
   ChevronDown,
-  ListFilter,
   Monitor,
   Moon,
   Search,
@@ -27,24 +26,39 @@ import {
 } from "nuqs";
 import { Fragment, useLayoutEffect, useMemo, useState } from "react";
 import * as v from "valibot";
+import { LanguageFilter } from "./components/language-filter.tsx";
 import {
   Button,
   Input,
   Menu,
-  MenuCheckboxItem,
   MenuContent,
-  MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
   MenuTrigger,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "./components/ui/controls.tsx";
 import { languageStyle } from "./languages.ts";
 import {
+  contributionTypeFromQuery,
+  contributionTypeToQuery,
+  type LanguageSelectionAction,
   selectedLanguagesFromQuery,
   sortingFromQuery,
   sortingToQuery,
+  updateSelectedLanguages,
 } from "./query.ts";
+import {
+  activityUrl,
+  type ContributionType,
+  contributionTypes,
+  filterContributionType,
+  type RepositoryRow,
+  repositoryLanguageCounts,
+  repositoryRows,
+} from "./repository-view.ts";
 import type { Profile } from "./schemas.ts";
 import { createRepositorySearch } from "./search.ts";
 import {
@@ -60,11 +74,11 @@ const features = tableFeatures({
   sortedRowModel: createSortedRowModel(),
   sortFns: { text: sortFn_text },
 });
-const helper = createColumnHelper<
-  typeof features,
-  Profile["repositories"][number]
->();
+const helper = createColumnHelper<typeof features, RepositoryRow>();
 const count = new Intl.NumberFormat("en-US");
+const numericColumns = new Set(["mergedPRs", "issues", "discussions", "stars"]);
+const columnAlignment = (id: string) =>
+  numericColumns.has(id) ? "text-right tabular-nums" : "text-left";
 const link =
   "font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
 const themeIcons = {
@@ -78,7 +92,7 @@ const themeLabels: Record<Theme, string> = {
   dark: "Dark",
 };
 const descriptionId = (name: string) => `description-${name}`;
-const columnsFor = (username: string) =>
+const columnsFor = (username: string, type: ContributionType) =>
   helper.columns([
     helper.accessor("name", {
       header: "Repository",
@@ -95,37 +109,63 @@ const columnsFor = (username: string) =>
         </a>
       ),
     }),
-    helper.accessor("mergedPRs", {
-      header: "Pull Requests",
-      cell: ({ getValue, row }) => (
-        <a
-          className={link}
-          href={`https://github.com/${row.original.name}/pulls?${new URLSearchParams({ q: `is:pr is:merged author:${username}` })}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {count.format(getValue())}
-        </a>
-      ),
-    }),
+    type === "prs"
+      ? helper.accessor("mergedPRs", {
+          header: "Pull Requests",
+          cell: ({ getValue, row }) => (
+            <a
+              className={link}
+              href={`https://github.com/${row.original.name}/pulls?${new URLSearchParams({ q: `is:pr is:merged author:${username}` })}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {count.format(getValue())}
+            </a>
+          ),
+        })
+      : helper.accessor((repo) => repo[type].length, {
+          id: type,
+          header: typeLabels[type],
+          cell: ({ getValue, row }) => (
+            <a
+              className={link}
+              href={activityUrl(row.original.name, username, type)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {count.format(getValue())}
+            </a>
+          ),
+        }),
     helper.accessor("stars", {
       header: "Stars",
-      cell: ({ getValue, row }) => (
-        <a
-          href={`https://github.com/${row.original.name}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={`Star count at last refresh: ${count.format(getValue())}`}
-          className="inline-flex align-middle"
-        >
-          <img
-            loading="lazy"
-            className="h-5 max-w-none"
-            src={`https://img.shields.io/github/stars/${row.original.name}?style=flat-square&label=%E2%98%85&color=57606a`}
-            alt={`${count.format(getValue())} stars at last refresh`}
-          />
-        </a>
-      ),
+      sortUndefined: "last",
+      cell: ({ getValue, row }) => {
+        const stars = getValue();
+        return stars === undefined ? (
+          <span
+            className="text-muted"
+            title="Star count unavailable in this snapshot"
+          >
+            —
+          </span>
+        ) : (
+          <a
+            href={`https://github.com/${row.original.name}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`Star count at last refresh: ${count.format(stars)}`}
+            className="inline-flex align-middle"
+          >
+            <img
+              loading="lazy"
+              className="h-5 max-w-none"
+              src={`https://img.shields.io/github/stars/${row.original.name}?style=flat-square&label=%E2%98%85&color=57606a`}
+              alt={`${count.format(stars)} stars at last refresh`}
+            />
+          </a>
+        );
+      },
     }),
     helper.accessor("language", {
       header: "Language",
@@ -146,7 +186,7 @@ const columnsFor = (username: string) =>
     }),
   ]);
 
-type Repository = Profile["repositories"][number];
+type Repository = RepositoryRow;
 const hasMetadata = (repo: Repository) =>
   Boolean(
     repo.license ||
@@ -231,7 +271,28 @@ const RepositoryDetails = ({ repo }: { repo: Repository }) => (
   </div>
 );
 
+const typeLabels: Record<ContributionType, string> = {
+  prs: "Pull requests",
+  issues: "Issues",
+  discussions: "Discussions",
+};
+
 export const App = ({ profile }: { profile: Profile }) => {
+  const hasActivity = profile.activity !== undefined;
+  const [typeQuery, setTypeQuery] = useQueryStates(
+    { types: parseAsString, view: parseAsString },
+    { history: "push" },
+  );
+  const activeType = useMemo(
+    () =>
+      contributionTypeFromQuery(typeQuery.types, typeQuery.view, hasActivity),
+    [typeQuery, hasActivity],
+  );
+  const repositories = useMemo(() => repositoryRows(profile), [profile]);
+  const eligibleRows = useMemo(
+    () => filterContributionType(repositories, activeType),
+    [repositories, activeType],
+  );
   const [theme, setTheme] = useState<Theme>(() => readTheme(window));
   useLayoutEffect(() => {
     applyTheme(theme, document.documentElement);
@@ -250,32 +311,37 @@ export const App = ({ profile }: { profile: Profile }) => {
     { sort: parseAsString, order: parseAsString },
     { history: "push" },
   );
-  const sorting = useMemo(() => sortingFromQuery(sortQuery), [sortQuery]);
+  const sorting = useMemo(
+    () => sortingFromQuery(sortQuery, activeType),
+    [sortQuery, activeType],
+  );
   const [expandedRepositories, setExpandedRepositories] = useState(
     () => new Set<string>(),
   );
   const columns = useMemo(
-    () => columnsFor(profile.username),
-    [profile.username],
+    () => columnsFor(profile.username, activeType),
+    [profile.username, activeType],
   );
-  const languages = useMemo(
-    () =>
-      [
-        ...new Set(
-          profile.repositories.flatMap((repo) =>
-            repo.language === null ? [] : [repo.language],
-          ),
-        ),
-      ].sort((a, b) => a.localeCompare(b)),
-    [profile.repositories],
+  const languageCounts = useMemo(
+    () => repositoryLanguageCounts(eligibleRows),
+    [eligibleRows],
   );
+  const languages = useMemo(() => [...languageCounts.keys()], [languageCounts]);
   const selectedLanguages = useMemo(
     () => selectedLanguagesFromQuery(languageQuery, languages),
     [languageQuery, languages],
   );
+  const changeLanguages = (
+    items: readonly string[],
+    action: LanguageSelectionAction,
+  ) => {
+    void setLanguageQuery((current) =>
+      updateSelectedLanguages(current, items, action, languages),
+    );
+  };
   const findRepositories = useMemo(
-    () => createRepositorySearch(profile.repositories),
-    [profile.repositories],
+    () => createRepositorySearch(eligibleRows),
+    [eligibleRows],
   );
   const filtered = useMemo(
     () => findRepositories(query, selectedLanguages),
@@ -289,7 +355,9 @@ export const App = ({ profile }: { profile: Profile }) => {
     state: { sorting },
     onSortingChange: (updater) => {
       void setSortQuery((current) =>
-        sortingToQuery(functionalUpdate(updater, sortingFromQuery(current))),
+        sortingToQuery(
+          functionalUpdate(updater, sortingFromQuery(current, activeType)),
+        ),
       );
     },
     sortDescFirst: false,
@@ -297,62 +365,21 @@ export const App = ({ profile }: { profile: Profile }) => {
     enableMultiSort: false,
   });
   const rows = table.getRowModel().rows;
-  const repositoryCount = profile.repositories.length;
+  const repositoryCount = eligibleRows.length;
   const repositoryLabel = repositoryCount === 1 ? "repository" : "repositories";
   const isFiltering = query.trim() !== "" || selectedLanguages.length > 0;
-  const totalPRs = profile.repositories.reduce(
-    (total, repo) => total + repo.mergedPRs,
+  const total = eligibleRows.reduce(
+    (sum, repo) =>
+      sum + (activeType === "prs" ? repo.mergedPRs : repo[activeType].length),
     0,
   );
-  return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-line pb-5">
-        <div>
-          <a
-            className={link}
-            href={`https://github.com/${profile.username}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            @{profile.username}
-          </a>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-            External Open Source Contributions
-          </h1>
-          <p className="mt-2 text-sm text-muted">
-            <strong className="text-ink">{count.format(totalPRs)}</strong>{" "}
-            {totalPRs === 1 ? "pull request" : "pull requests"} across{" "}
-            <strong className="text-ink">
-              {count.format(repositoryCount)}
-            </strong>{" "}
-            public {repositoryLabel}.
-          </p>
-        </div>
-        <Menu>
-          <MenuTrigger asChild>
-            <Button size="icon" aria-label="Theme" title={`Theme: ${theme}`}>
-              {themeIcons[theme]}
-            </Button>
-          </MenuTrigger>
-          <MenuContent>
-            <MenuRadioGroup
-              value={theme}
-              onValueChange={(value) => {
-                const next = v.parse(ThemeSchema, value);
-                setTheme(next);
-                saveTheme(window, next);
-              }}
-            >
-              {ThemeSchema.options.map((item) => (
-                <MenuRadioItem key={item} value={item}>
-                  {themeIcons[item]}
-                  {themeLabels[item]}
-                </MenuRadioItem>
-              ))}
-            </MenuRadioGroup>
-          </MenuContent>
-        </Menu>
-      </header>
+  const contributionLabel = {
+    prs: ["pull request", "pull requests"],
+    issues: ["issue", "issues"],
+    discussions: ["discussion", "discussions"],
+  }[activeType][total === 1 ? 0 : 1];
+  const content = (
+    <>
       <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="relative">
           <Search
@@ -370,57 +397,11 @@ export const App = ({ profile }: { profile: Profile }) => {
             }}
           />
         </div>
-        <Menu modal={false}>
-          <MenuTrigger asChild>
-            <Button
-              aria-label="Languages"
-              className="w-full min-w-0 justify-start"
-            >
-              <ListFilter aria-hidden="true" />
-              <span className="truncate">
-                {selectedLanguages.length === 0
-                  ? "All languages"
-                  : `Languages (${selectedLanguages.length})`}
-              </span>
-              <ChevronDown aria-hidden="true" className="ml-auto text-muted" />
-            </Button>
-          </MenuTrigger>
-          <MenuContent className="w-56">
-            {languages.map((item) => (
-              <MenuCheckboxItem
-                key={item}
-                checked={selectedLanguages.includes(item)}
-                onSelect={(event) => event.preventDefault()}
-                onCheckedChange={(checked) => {
-                  void setLanguageQuery((current) =>
-                    selectedLanguagesFromQuery(
-                      checked
-                        ? [...current, item]
-                        : current.filter((language) => language !== item),
-                      languages,
-                    ),
-                  );
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: `#${languageStyle(item).badge}` }}
-                />
-                <span className="truncate">{item}</span>
-              </MenuCheckboxItem>
-            ))}
-            <MenuSeparator />
-            <MenuItem
-              disabled={selectedLanguages.length === 0}
-              onSelect={() => {
-                void setLanguageQuery([]);
-              }}
-            >
-              Clear filters
-            </MenuItem>
-          </MenuContent>
-        </Menu>
+        <LanguageFilter
+          languageCounts={languageCounts}
+          selected={selectedLanguages}
+          onSelectionChange={changeLanguages}
+        />
       </div>
       {selectedLanguages.length > 0 && (
         <fieldset className="mt-3 flex min-w-0 flex-wrap gap-1.5">
@@ -430,19 +411,14 @@ export const App = ({ profile }: { profile: Profile }) => {
               key={language}
               className="h-7 gap-1.5 rounded-full px-2.5 text-xs"
               aria-label={`Remove ${language} filter`}
-              onClick={() => {
-                void setLanguageQuery((current) =>
-                  selectedLanguagesFromQuery(
-                    current.filter((item) => item !== language),
-                    languages,
-                  ),
-                );
-              }}
+              onClick={() => changeLanguages([language], false)}
             >
               <span
                 aria-hidden="true"
                 className="size-2 rounded-full"
-                style={{ backgroundColor: `#${languageStyle(language).badge}` }}
+                style={{
+                  backgroundColor: `#${languageStyle(language).badge}`,
+                }}
               />
               {language}
               <X aria-hidden="true" className="text-muted" />
@@ -469,6 +445,7 @@ export const App = ({ profile }: { profile: Profile }) => {
               <tr key={group.id}>
                 {group.headers.map((header) => {
                   const direction = header.column.getIsSorted();
+                  const alignment = columnAlignment(header.column.id);
                   return (
                     <th
                       scope="col"
@@ -480,11 +457,11 @@ export const App = ({ profile }: { profile: Profile }) => {
                             ? "descending"
                             : undefined
                       }
-                      className="px-3 py-3 font-semibold sm:px-4"
+                      className={`px-3 py-3 font-semibold sm:px-4 ${alignment}`}
                     >
                       <button
                         type="button"
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-left hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${alignment}`}
                         title={
                           direction === "asc"
                             ? "Sort descending"
@@ -525,7 +502,7 @@ export const App = ({ profile }: { profile: Profile }) => {
                   {row.getAllCells().map((cell) => (
                     <td
                       key={cell.id}
-                      className="px-3 py-3 align-middle wrap-anywhere sm:px-4"
+                      className={`px-3 py-3 align-middle wrap-anywhere sm:px-4 ${columnAlignment(cell.column.id)}`}
                     >
                       {cell.column.id === "name" ? (
                         <div className="flex items-center gap-1">
@@ -591,6 +568,81 @@ export const App = ({ profile }: { profile: Profile }) => {
           </tbody>
         </table>
       </section>
+    </>
+  );
+  return (
+    <main className="mx-auto max-w-5xl px-4 pt-6 pb-8 sm:px-8 sm:pt-10 sm:pb-12">
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-line pb-5">
+        <div>
+          <a
+            className={link}
+            href={`https://github.com/${profile.username}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            @{profile.username}
+          </a>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+            External Open Source Contributions
+          </h1>
+          <p className="mt-2 text-sm text-muted">
+            <strong className="text-ink">{count.format(total)}</strong>{" "}
+            {contributionLabel} across{" "}
+            <strong className="text-ink">
+              {count.format(repositoryCount)}
+            </strong>{" "}
+            public {repositoryLabel}.
+          </p>
+        </div>
+        <Menu>
+          <MenuTrigger asChild>
+            <Button size="icon" aria-label="Theme" title={`Theme: ${theme}`}>
+              {themeIcons[theme]}
+            </Button>
+          </MenuTrigger>
+          <MenuContent>
+            <MenuRadioGroup
+              value={theme}
+              onValueChange={(value) => {
+                const next = v.parse(ThemeSchema, value);
+                setTheme(next);
+                saveTheme(window, next);
+              }}
+            >
+              {ThemeSchema.options.map((item) => (
+                <MenuRadioItem key={item} value={item}>
+                  {themeIcons[item]}
+                  {themeLabels[item]}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuContent>
+        </Menu>
+      </header>
+      {hasActivity ? (
+        <Tabs
+          value={activeType}
+          onValueChange={(value) => {
+            const next = v.parse(v.picklist(contributionTypes), value);
+            void setTypeQuery(contributionTypeToQuery(next));
+          }}
+        >
+          <TabsList aria-label="Contribution types">
+            {contributionTypes.map((type) => (
+              <TabsTrigger key={type} value={type}>
+                {typeLabels[type]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {contributionTypes.map((type) => (
+            <TabsContent key={type} value={type}>
+              {type === activeType && content}
+            </TabsContent>
+          ))}
+        </Tabs>
+      ) : (
+        content
+      )}
     </main>
   );
 };

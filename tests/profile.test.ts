@@ -4,7 +4,11 @@ import { join } from "node:path";
 import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createProfile, writeProfile } from "../src/profile.ts";
-import { ConfigSchema, ProfileSchema } from "../src/schemas.ts";
+import {
+  ConfigSchema,
+  ProfileSchema,
+  type Repository,
+} from "../src/schemas.ts";
 
 let directory: string;
 beforeEach(async () => {
@@ -44,7 +48,9 @@ describe("Public Pages snapshot", () => {
         "utf8",
       ),
     );
-    expect(v.parse(ProfileSchema, fixture).repositories).toHaveLength(1);
+    const parsed = v.parse(ProfileSchema, fixture);
+    expect(parsed.repositories).toHaveLength(1);
+    expect(parsed.activity).toHaveLength(2);
   });
   it("exports only the validated public display data with language overrides", () => {
     expect(profile).toEqual({
@@ -165,6 +171,105 @@ describe("Public Pages snapshot", () => {
         repositories: [{ ...result, homepage: "javascript:alert(1)" }],
       }).success,
     ).toBe(false);
+  });
+  it("exports the same validated repository details for activity without requiring a ranked PR", () => {
+    const config = v.parse(ConfigSchema, {
+      username: "example",
+      languageOverrides: { "other/issues": "Rust" },
+    });
+    const repository: Repository = {
+      full_name: "other/issues",
+      private: false,
+      visibility: "public",
+      stargazers_count: 0,
+      language: "Makefile",
+      description: ":rocket: Issue tracker",
+      topics: ["rust", "cli", "rust"],
+      license: { name: "Custom license", spdx_id: "NOASSERTION" },
+      homepage: "https://example.org/",
+      forks_count: 4,
+      archived: false,
+      pushed_at: "2026-01-02T03:04:05Z",
+    };
+    const result = createProfile(
+      config,
+      [],
+      [
+        {
+          name: repository.full_name,
+          repository,
+          issues: [1, 2],
+          discussions: [3],
+        },
+        {
+          name: "other/discussions",
+          repository: {
+            ...repository,
+            full_name: "other/discussions",
+            description: null,
+            language: null,
+            license: null,
+            homepage: "javascript:alert(1)",
+            pushed_at: null,
+          },
+          issues: [],
+          discussions: [1],
+        },
+      ],
+    );
+    expect(result.repositories).toEqual([]);
+    expect(result.activity).toEqual([
+      {
+        name: "other/issues",
+        issues: [1, 2],
+        discussions: [3],
+        metadata: {
+          stars: 0,
+          language: "Rust",
+          description: "🚀 Issue tracker",
+          topics: ["cli", "rust"],
+          license: "Custom license",
+          homepage: "https://example.org/",
+          forks: 4,
+          archived: false,
+          pushedAt: "2026-01-02T03:04:05Z",
+        },
+      },
+      {
+        name: "other/discussions",
+        issues: [],
+        discussions: [1],
+        metadata: {
+          stars: 0,
+          language: null,
+          description: null,
+          topics: ["cli", "rust"],
+          forks: 4,
+          archived: false,
+        },
+      },
+    ]);
+    const entry = result.activity?.[0];
+    for (const metadata of [
+      { ...entry?.metadata, stars: -1 },
+      { ...entry?.metadata, homepage: "javascript:alert(1)" },
+      { ...entry?.metadata, private: false },
+      { language: null },
+    ]) {
+      expect(
+        v.safeParse(ProfileSchema, {
+          ...result,
+          activity: [{ ...entry, metadata }],
+        }).success,
+      ).toBe(false);
+    }
+    expect(
+      v.parse(ProfileSchema, {
+        ...result,
+        activity: [{ name: "other/legacy", issues: [1], discussions: [] }],
+      }).activity,
+    ).toEqual([{ name: "other/legacy", issues: [1], discussions: [] }]);
+    expect(createProfile(config, [], []).activity).toEqual([]);
   });
   it("accepts older snapshots without descriptions and rejects invalid descriptions", () => {
     const legacy = {

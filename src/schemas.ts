@@ -38,6 +38,7 @@ export const ConfigSchema = v.strictObject({
   documentationRepositories: v.optional(v.array(RepositoryNameSchema), []),
   deprioritizedRepositories: v.optional(v.array(RepositoryNameSchema), []),
   minimumMergedPRs: v.optional(PositiveCountSchema, 1),
+  trackActivity: v.optional(v.boolean(), false),
   sortBy: v.optional(
     v.picklist(["weighted", "stars", "contributions", "name"]),
     "weighted",
@@ -45,7 +46,7 @@ export const ConfigSchema = v.strictObject({
   showDescriptions: v.optional(v.boolean(), false),
   showStars: v.optional(v.boolean(), true),
   showLanguage: v.optional(v.boolean(), false),
-  cacheTtlSeconds: v.optional(CountSchema, 3600),
+  cacheTtlSeconds: v.optional(CountSchema, 21600),
   languageOverrides: v.optional(
     v.record(
       RepositoryNameSchema,
@@ -122,21 +123,63 @@ export const RepositorySchema = v.object({
 });
 export type Repository = v.InferOutput<typeof RepositorySchema>;
 
+const RepositoryDetailsFields = {
+  stars: CountSchema,
+  language: v.nullable(v.string()),
+  description: v.optional(v.nullable(v.string()), null),
+  topics: v.optional(TopicsSchema, []),
+  license: v.optional(v.pipe(v.string(), v.nonEmpty())),
+  homepage: v.optional(HomepageSchema),
+  forks: v.optional(CountSchema),
+  archived: v.optional(v.boolean()),
+  pushedAt: v.optional(TimestampSchema),
+};
+
+export const ActivitySchema = v.array(
+  v.strictObject({
+    name: RepositoryNameSchema,
+    issues: v.array(PositiveCountSchema),
+    discussions: v.array(PositiveCountSchema),
+    // Optional for snapshots generated before activity metadata was retained.
+    metadata: v.optional(v.strictObject(RepositoryDetailsFields)),
+  }),
+);
+export type Activity = v.InferOutput<typeof ActivitySchema>;
+
+export const DiscussionSearchSchema = v.object({
+  errors: v.optional(v.array(v.unknown()), []),
+  data: v.optional(
+    v.nullable(
+      v.object({
+        search: v.object({
+          discussionCount: CountSchema,
+          pageInfo: v.object({
+            hasNextPage: v.boolean(),
+            endCursor: v.nullable(v.string()),
+          }),
+          nodes: v.array(
+            v.object({
+              number: PositiveCountSchema,
+              repository: v.object({
+                nameWithOwner: RepositoryNameSchema,
+                visibility: v.picklist(["PUBLIC", "PRIVATE", "INTERNAL"]),
+              }),
+            }),
+          ),
+        }),
+      }),
+    ),
+  ),
+});
+
 export const ProfileSchema = v.strictObject({
   username: LoginSchema,
+  activity: v.optional(ActivitySchema),
   repositories: v.array(
     v.strictObject({
       name: RepositoryNameSchema,
-      stars: CountSchema,
       mergedPRs: PositiveCountSchema,
-      language: v.nullable(v.string()),
-      description: v.optional(v.nullable(v.string()), null),
-      topics: v.optional(TopicsSchema, []),
-      license: v.optional(v.pipe(v.string(), v.nonEmpty())),
-      homepage: v.optional(HomepageSchema),
-      forks: v.optional(CountSchema),
-      archived: v.optional(v.boolean()),
-      pushedAt: v.optional(TimestampSchema),
+      ...RepositoryDetailsFields,
     }),
   ),
 });

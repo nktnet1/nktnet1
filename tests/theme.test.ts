@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { readTheme, saveTheme, themeKey } from "../src/theme.ts";
+import { applyTheme, readTheme, saveTheme, themeKey } from "../src/theme.ts";
 
 const view = (value: string | null) => ({
   localStorage: {
@@ -12,6 +12,13 @@ const view = (value: string | null) => ({
   },
 });
 describe("Theme preference", () => {
+  it("applies the selected theme to the root dataset", () => {
+    const root = { dataset: {} } as HTMLElement;
+    applyTheme("dark", root);
+    expect(root.dataset.theme).toBe("dark");
+    applyTheme("system", root);
+    expect(root.dataset.theme).toBe("system");
+  });
   it.each([null, "invalid"])(
     "uses system for missing or invalid values",
     (value) => {

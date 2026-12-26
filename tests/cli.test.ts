@@ -1,6 +1,8 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run } from "../src/cli.ts";
@@ -120,7 +122,10 @@ describe("CLI", () => {
     const after = await readFile(readmePath, "utf8");
     expect(after).toContain("# Profile\n");
     expect(after).toContain("other/example");
-    expect(after).toContain(`Interactive view: <${pagesUrl}>\n\n| Repository`);
+    expect(after).toContain("### Pull Requests\n\n");
+    expect(after).toContain(
+      `Interactive view: <${pagesUrl}>\n\n### Pull Requests\n\n`,
+    );
     expect(after).toContain("# Profile\n\n");
     expect(logs(io)).toContain(" with Biome\n");
     expect(logs(io)).toContain("Writing ");
@@ -200,7 +205,7 @@ describe("CLI", () => {
     expect(visible).not.toContain("[other/docs]");
     expect(visible).not.toContain("[other/list]");
     expect(collapsed).toMatch(
-      /<summary>More contributions<\/summary>\n\n\| Repository/,
+      /<summary>More contributions<\/summary>\n\n<br>\n\n\| Repository/,
     );
     expect(collapsed.match(/^\| Repository/gm)).toHaveLength(1);
     expect(collapsed.match(/^\| \[other\/[^\]]+\]/gm)).toEqual([
@@ -464,7 +469,9 @@ describe("CLI", () => {
     expect(logs(io)).toContain("Preview ready");
     expect(logs(io)).not.toContain("meets thresholds");
     expect(io.out).toHaveBeenCalledTimes(1);
-    expect(io.out.mock.calls[0][0]).toMatch(/^\*\*2 external repositories\*\*/);
+    expect(io.out.mock.calls[0][0]).toMatch(
+      /^### Pull Requests\n\n\*\*2 external repositories\*\*/,
+    );
     expect(logs(io)).not.toContain("Formatting");
     expect(await readFile(readmePath, "utf8")).toBe(original);
   });
@@ -573,10 +580,9 @@ describe("CLI", () => {
       .mockResolvedValueOnce(repo("other/few", 500))
       .mockResolvedValueOnce(repo("other/small", 5))
       .mockResolvedValueOnce(repo("other/curated", 10))
-      .mockResolvedValueOnce(repo("other/curated", 10))
       .mockResolvedValueOnce(repo("other/private", 5, true));
     expect(await run(args("generate"), {}, fetcher, io)).toBe(0);
-    expect(fetcher).toHaveBeenCalledTimes(6);
+    expect(fetcher).toHaveBeenCalledTimes(5);
     const log = logs(io);
     expect(log).toContain(
       "[skip] other/skip | Excluded (excluded repository, metadata skipped)\n    PRs: 2\n",
@@ -596,6 +602,7 @@ describe("CLI", () => {
     expect(log).toMatch(
       /other\/alias -> other\/curated \(\d+\.\d{2}s\) \| Included \(star exception\) \| Low priority\n {4}stars: 10 \| PRs: 2 \| score: 2\.00 \| lang: none\n/,
     );
+    expect(log).toContain("other/curated [cache] | Included (star exception)");
     expect(log).toMatch(/other\/private .* \| Excluded \(not public\)/);
     expect(log).toContain("Rendering 1 matching repositories, 2 merged PRs");
     expect(io.out.mock.calls.flat().join("")).toContain(
@@ -735,3 +742,432 @@ describe("CLI", () => {
     expect(io.err.mock.calls.flat().join("")).toContain("offline");
   });
 });
+
+it("writes a collapsed activity table and separate snapshot, and reuses them offline", async () => {
+  await writeFile(
+    configPath,
+    JSON.stringify({
+      username: "nktnet1",
+      trackActivity: true,
+      showLanguage: true,
+    }),
+  );
+  const io = output();
+  const env = { GH_TOKEN: "token" };
+  const fetcher = fetchFixture()
+    .mockResolvedValueOnce(
+      Response.json({
+        total_count: 2,
+        incomplete_results: false,
+        items: [
+          {
+            repository_url: "https://api.github.com/repos/other/example",
+            number: 11,
+          },
+          {
+            repository_url: "https://api.github.com/repos/other/issue-only",
+            number: 8,
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        data: {
+          search: {
+            discussionCount: 2,
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: [
+              {
+                number: 15,
+                repository: {
+                  nameWithOwner: "other/example",
+                  visibility: "PUBLIC",
+                },
+              },
+              {
+                number: 19,
+                repository: {
+                  nameWithOwner: "other/discussion-only",
+                  visibility: "PUBLIC",
+                },
+              },
+            ],
+          },
+        },
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        full_name: "other/issue-only",
+        private: false,
+        visibility: "public",
+        stargazers_count: 0,
+        language: "Rust",
+        description: "Issue project",
+        topics: ["cli"],
+        license: { name: "MIT License", spdx_id: "MIT" },
+        homepage: "https://example.org/",
+        forks_count: 5,
+        archived: false,
+        pushed_at: "2026-01-02T03:04:05Z",
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        full_name: "other/discussion-only",
+        private: false,
+        visibility: "public",
+        stargazers_count: 42,
+        language: "Go",
+        description: null,
+        topics: [],
+      }),
+    );
+  expect(await run(args("generate"), env, fetcher, io)).toBe(0);
+  expect(io.out.mock.calls.flat().join("")).toContain(
+    "### Issues (2)\n\n<details>\n<summary>View repositories</summary>",
+  );
+  expect(await readFile(readmePath, "utf8")).toBe(original);
+  await expect(
+    readFile(join(directory, "contributions-data.json"), "utf8"),
+  ).rejects.toMatchObject({ code: "ENOENT" });
+  expect(
+    await run(
+      args("generate", "--write", "--offline"),
+      env,
+      vi.fn<typeof fetch>(),
+      io,
+    ),
+  ).toBe(0);
+  const readme = await readFile(readmePath, "utf8");
+  expect(readme).toContain("other/example");
+  expect(readme).toContain(
+    "**1 external repository** &middot; **1 merged PR**",
+  );
+  const [prSection, activitySection] = readme.split(
+    "### Issues (2)\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n",
+  );
+  expect(prSection).not.toContain("Discussions");
+  expect(prSection).not.toContain("Issues");
+  expect(activitySection).toMatch(
+    /\| Repository\s*\|\s*Issues\s*\|\s*Stars\s*\|\s*Language\s*\|/,
+  );
+  expect(activitySection).toContain(
+    "[1](https://github.com/other/example/issues?q=is%3Aissue+author%3Anktnet1)",
+  );
+  expect(activitySection).toContain(
+    "### Discussions (2)\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n",
+  );
+  expect(activitySection).toMatch(
+    /\| Repository\s*\|\s*Discussions\s*\|\s*Stars\s*\|\s*Language\s*\|/,
+  );
+  expect(activitySection).toContain(
+    "[1](https://github.com/other/example/discussions?discussions_q=author%3Anktnet1)",
+  );
+  expect(activitySection).toContain(
+    "https://img.shields.io/github/stars/other/issue-only?",
+  );
+  expect(activitySection).toContain(
+    "https://img.shields.io/github/stars/other/discussion-only?",
+  );
+  expect(activitySection).toContain("message=Rust&color=dea584");
+  expect(activitySection).toContain("message=Go&color=00add8");
+  expect(activitySection).toContain("</details>");
+  const path = join(directory, "contributions-data.json");
+  const data = JSON.parse(await readFile(path, "utf8"));
+  expect(data.activity).toEqual([
+    { name: "other/example", issues: [11], discussions: [15] },
+    {
+      name: "other/discussion-only",
+      issues: [],
+      discussions: [19],
+      metadata: {
+        stars: 42,
+        language: "Go",
+        description: null,
+        topics: [],
+      },
+    },
+    {
+      name: "other/issue-only",
+      issues: [8],
+      discussions: [],
+      metadata: {
+        stars: 0,
+        language: "Rust",
+        description: "Issue project",
+        topics: ["cli"],
+        license: "MIT",
+        homepage: "https://example.org/",
+        forks: 5,
+        archived: false,
+        pushedAt: "2026-01-02T03:04:05Z",
+      },
+    },
+  ]);
+  expect(data.repositories).toHaveLength(1);
+  expect(data.repositories[0].mergedPRs).toBe(1);
+  expect(fetcher).toHaveBeenCalledTimes(6);
+  expect(logs(io)).toContain("3 repositories with other activity");
+  const offline = vi.fn<typeof fetch>();
+  expect(
+    await run(args("generate", "--write", "--offline"), env, offline, io),
+  ).toBe(0);
+  expect(offline).not.toHaveBeenCalled();
+  expect(logs(io)).toContain("issues search");
+  expect(logs(io)).toContain("discussions search");
+  expect(await readFile(readmePath, "utf8")).toBe(readme);
+  expect(JSON.parse(await readFile(path, "utf8"))).toEqual(data);
+});
+
+it.each([
+  { ttl: 21600, flags: ["--refresh"] },
+  { ttl: 0, flags: [] },
+])(
+  "reuses repository requests across contribution types with TTL $ttl and flags $flags",
+  async ({ ttl, flags }) => {
+    await writeFile(
+      configPath,
+      JSON.stringify({
+        username: "nktnet1",
+        trackActivity: true,
+        cacheTtlSeconds: ttl,
+        minimumStars: 100,
+      }),
+    );
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          total_count: 2,
+          incomplete_results: false,
+          items: [
+            {
+              repository_url: "https://api.github.com/repos/old/alias",
+              number: 1,
+            },
+            {
+              repository_url: "https://api.github.com/repos/other/small",
+              number: 2,
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          full_name: "other/canonical",
+          private: false,
+          visibility: "public",
+          description: null,
+          stargazers_count: 100,
+          language: "Go",
+          topics: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          full_name: "other/small",
+          private: false,
+          visibility: "public",
+          description: null,
+          stargazers_count: 0,
+          language: "Rust",
+          topics: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          total_count: 2,
+          incomplete_results: false,
+          items: [
+            {
+              repository_url: "https://api.github.com/repos/OTHER/CANONICAL",
+              number: 3,
+            },
+            {
+              repository_url: "https://api.github.com/repos/other/small",
+              number: 4,
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          data: {
+            search: {
+              discussionCount: 1,
+              pageInfo: { hasNextPage: false, endCursor: null },
+              nodes: [
+                {
+                  number: 5,
+                  repository: {
+                    nameWithOwner: "other/small",
+                    visibility: "PUBLIC",
+                  },
+                },
+              ],
+            },
+          },
+        }),
+      );
+    expect(
+      await run(
+        args("generate", "--write", ...flags),
+        { GH_TOKEN: "token" },
+        fetcher,
+        output(),
+      ),
+    ).toBe(0);
+    expect(fetcher).toHaveBeenCalledTimes(5);
+    expect(
+      fetcher.mock.calls
+        .map(([url]) => String(url))
+        .filter((url) => url.includes("/repos/")),
+    ).toEqual([
+      "https://api.github.com/repos/old/alias",
+      "https://api.github.com/repos/other/small",
+    ]);
+    const snapshot = JSON.parse(
+      await readFile(join(directory, "contributions-data.json"), "utf8"),
+    );
+    expect(snapshot.repositories).toEqual([
+      {
+        name: "other/canonical",
+        mergedPRs: 1,
+        stars: 100,
+        language: "Go",
+        description: null,
+        topics: [],
+      },
+    ]);
+    expect(snapshot.activity).toEqual([
+      {
+        name: "other/small",
+        issues: [4],
+        discussions: [5],
+        metadata: { stars: 0, language: "Rust", description: null, topics: [] },
+      },
+      { name: "other/canonical", issues: [3], discussions: [] },
+    ]);
+  },
+);
+
+it("does not overwrite either artifact when activity collection fails", async () => {
+  await writeFile(
+    configPath,
+    JSON.stringify({ username: "nktnet1", trackActivity: true }),
+  );
+  const path = join(directory, "contributions-data.json");
+  await writeFile(path, "old snapshot");
+  const fetcher = fetchFixture()
+    .mockResolvedValueOnce(
+      Response.json({ total_count: 0, incomplete_results: false, items: [] }),
+    )
+    .mockResolvedValueOnce(Response.json({ errors: [{ message: "denied" }] }));
+  const io = output();
+  expect(
+    await run(args("generate", "--write"), { GH_TOKEN: "token" }, fetcher, io),
+  ).toBe(1);
+  expect(await readFile(readmePath, "utf8")).toBe(original);
+  expect(await readFile(path, "utf8")).toBe("old snapshot");
+});
+
+it.skipIf(process.platform === "win32")(
+  "generates and stages the README in a real commit regardless of staged paths",
+  async () => {
+    // Use the actual installed hook and CLI, with a cached API fixture and an
+    // offline pnpm shim so the test cannot make network requests.
+    expect(await run(args("generate"), {}, fetchFixture(), output())).toBe(0);
+    const bin = join(directory, "bin");
+    await mkdir(bin);
+    await writeFile(
+      join(bin, "pnpm"),
+      `#!/bin/sh
+case "$*" in
+  'check'|'typecheck') exit 0 ;;
+  'contributions generate --write') exec "$TEST_NODE" "$TEST_MAIN" generate --write --offline ;;
+  *) exit 1 ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: [bin, dirname(process.execPath), process.env.PATH].join(delimiter),
+      TEST_NODE: process.execPath,
+      TEST_MAIN: fileURLToPath(new URL("../src/main.ts", import.meta.url)),
+      LEFTHOOK: "1",
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: join(directory, "gitconfig"),
+      ...(process.features.typescript === false
+        ? { NODE_OPTIONS: "--experimental-strip-types" }
+        : {}),
+    };
+    // Use the same anonymous cache identity as the preview above.
+    delete env.GH_TOKEN;
+    delete env.GITHUB_TOKEN;
+    const options = { cwd: directory, env, encoding: "utf8" } as const;
+    const git = (...argv: string[]) => execFileSync("git", argv, options);
+    const lefthook = await readFile(
+      new URL("../lefthook.yaml", import.meta.url),
+      "utf8",
+    );
+    await writeFile(join(directory, "lefthook.yaml"), lefthook);
+    await writeFile(
+      join(directory, ".gitignore"),
+      "/bin/\n/.cache/\n/contributions-data.json\n",
+    );
+    git("init", "--quiet");
+    git("config", "user.name", "Hook Test");
+    git("config", "user.email", "hook@example.com");
+    git(
+      "add",
+      "--",
+      ".gitignore",
+      "lefthook.yaml",
+      "README.md",
+      "contributions.json",
+    );
+    git("commit", "--quiet", "-m", "initial fixture");
+    execFileSync(
+      process.execPath,
+      [fileURLToPath(import.meta.resolve("lefthook")), "install"],
+      options,
+    );
+    await writeFile(join(directory, "notes.md"), "# Notes\n");
+    await writeFile(join(directory, "unrelated.txt"), "not staged\n");
+    git("add", "--", "notes.md");
+    git("commit", "--quiet", "-m", "docs: add notes");
+    const generated = await readFile(readmePath, "utf8");
+    expect(generated).toContain("### Pull Requests");
+    expect(generated).toContain("other/example");
+    expect(git("show", "HEAD:README.md")).toBe(generated);
+    expect(
+      git("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD")
+        .trim()
+        .split("\n"),
+    ).toEqual(["README.md", "notes.md"]);
+    expect(git("status", "--short").trim()).toBe("?? unrelated.txt");
+
+    // A failed generation must not create a commit or stage a stale README.
+    const head = git("rev-parse", "HEAD");
+    await rm(join(directory, ".cache"), { recursive: true });
+    await writeFile(join(directory, "notes.md"), "# Updated notes\n");
+    git("add", "--", "notes.md");
+    const failedCommit = spawnSync(
+      "git",
+      ["commit", "--quiet", "-m", "docs: update notes"],
+      options,
+    );
+    expect(failedCommit.error).toBeUndefined();
+    expect(failedCommit.status).toBe(1);
+    expect(
+      stripVTControlCharacters(failedCommit.stdout + failedCommit.stderr),
+    ).toContain("Offline cache miss for search: nktnet1");
+    expect(git("rev-parse", "HEAD")).toBe(head);
+    expect(git("diff", "--cached", "--name-only").trim()).toBe("notes.md");
+    expect(await readFile(readmePath, "utf8")).toBe(generated);
+  },
+  20_000,
+);

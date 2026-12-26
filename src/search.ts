@@ -2,7 +2,10 @@ import * as v from "valibot";
 import { create, insert, search } from "zbsearch";
 import type { Profile } from "./schemas.ts";
 
-type Repository = Profile["repositories"][number];
+type SearchableRepository = Pick<
+  Profile["repositories"][number],
+  "name" | "language" | "description" | "topics" | "license"
+>;
 
 // Keep punctuation-sensitive language names distinct from C and F.
 const searchText = (value: string) =>
@@ -11,7 +14,9 @@ const HitsSchema = v.object({
   hits: v.array(v.object({ document: v.object({ position: v.number() }) })),
 });
 
-export const createRepositorySearch = (repositories: Repository[]) => {
+export const createRepositorySearch = <Repository extends SearchableRepository>(
+  repositories: Repository[],
+) => {
   const index = create({
     schema: {
       position: "number",

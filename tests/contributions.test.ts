@@ -23,7 +23,7 @@ const repository = (
 const pr = (name: string, number: number) => ({ repository_url: name, number });
 
 const fixture = () => {
-  const client: GitHubClient = {
+  const client: Pick<GitHubClient, "search" | "repository"> = {
     search: vi
       .fn()
       .mockResolvedValue([
@@ -99,7 +99,7 @@ describe("collect", () => {
       "other/delta",
     ]);
     // The smaller repository wins when repeated contributions outweigh popularity.
-    const client: GitHubClient = {
+    const client: Pick<GitHubClient, "search" | "repository"> = {
       search: vi
         .fn()
         .mockResolvedValue([
@@ -353,6 +353,8 @@ describe("render", () => {
     ]);
     expect(result).toBe(
       [
+        "### Pull Requests",
+        "",
         "**2 external repositories** &middot; **3 merged PRs**",
         "",
         "| Repository | Pull Requests | Stars |",
@@ -363,15 +365,15 @@ describe("render", () => {
     );
   });
 
-  it("renders the configured interactive view URL between the summary and table", () => {
+  it("renders the configured interactive view URL above all contribution headings", () => {
     const items = [{ repository: repository("other/repo"), numbers: [1] }];
     const pagesUrl = "https://nktnet1.github.io/nktnet1/";
     const original = render(config(), items);
     expect(render(config({ pagesUrl }), items)).toBe(
-      original.replace("\n\n", `\n\nInteractive view: <${pagesUrl}>\n\n`),
+      `Interactive view: <${pagesUrl}>\n\n${original}`,
     );
     expect(render(config({ pagesUrl }), [])).toBe(
-      `*No matching public merged pull requests.*\n\nInteractive view: <${pagesUrl}>`,
+      `Interactive view: <${pagesUrl}>\n\n### Pull Requests\n\n*No matching public merged pull requests.*`,
     );
   });
 
@@ -386,7 +388,7 @@ describe("render", () => {
       },
       { repository: repository("other/no-desc"), numbers: [1] },
     ]);
-    expect(result.split("\n")[2]).toBe(
+    expect(result.split("\n")[4]).toBe(
       "| Repository | Pull Requests | Stars | Description | PR links |",
     );
     expect(result).toContain("🌈 Useful &#124; &#91;link&#93;");
@@ -394,7 +396,7 @@ describe("render", () => {
     expect(result).not.toContain("/pull/2");
     expect(result).not.toContain("<!-- contributions:end -->");
     expect(result).not.toContain("[link]");
-    expect(result.split("\n")).toHaveLength(6);
+    expect(result.split("\n")).toHaveLength(8);
     expect(result).toContain("(https://github.com/other/no-desc) |  | [#1]");
   });
 
@@ -482,8 +484,8 @@ describe("render", () => {
     expect(result).toContain(
       `https://img.shields.io/static/v1?label=&message=${encoded}&color=${color}&style=flat-square`,
     );
-    expect(result.split("\n")).toHaveLength(5);
-    expect(result.split("\n")[4].split("|")).toHaveLength(5);
+    expect(result.split("\n")).toHaveLength(7);
+    expect(result.split("\n")[6].split("|")).toHaveLength(5);
   });
 
   it("does not change Markdown when only a repository's star count changes", () => {
@@ -498,7 +500,7 @@ describe("render", () => {
       numbers: [1],
     }));
     const result = render(config({ showStars: false }), items);
-    expect(result.split("\n")).toHaveLength(37);
+    expect(result.split("\n")).toHaveLength(39);
     expect(result).toContain(
       "**33 external repositories** &middot; **33 merged PRs**",
     );
@@ -538,12 +540,14 @@ describe("render", () => {
       items,
     );
     const table = (rows: typeof items) =>
-      render(config(settings), rows).split("\n\n")[1];
+      render(config(settings), rows).split("\n\n")[2];
     expect(result).toBe(
       [
+        "### Pull Requests",
         "**6 external repositories** &middot; **8 merged PRs**",
         table(items.slice(0, 2)),
         "<details>\n<summary>More contributions</summary>",
+        "<br>",
         table([items[4], items[3], items[5], items[2]]),
         "</details>",
       ].join("\n\n"),
@@ -560,8 +564,8 @@ describe("render", () => {
     const result = render(config({ [priorityList]: ["other/docs"] }), items);
     expect(result).toBe(
       `${original.replace(
-        "\n\n",
-        "\n\n<details>\n<summary>More contributions</summary>\n\n",
+        "\n\n| Repository",
+        "\n\n<details>\n<summary>More contributions</summary>\n\n<br>\n\n| Repository",
       )}\n\n</details>`,
     );
   });
@@ -579,12 +583,163 @@ describe("render", () => {
     ).toBe(render(config(), items));
   });
 
+  it("appends separate collapsed issue and discussion tables with linked counts without changing PR tiers", () => {
+    const settings = config({
+      trackActivity: true,
+      showStars: false,
+      secondaryRepositories: ["other/docs"],
+    });
+    const items = [
+      { repository: repository("other/repo"), numbers: [2, 1] },
+      { repository: repository("other/docs"), numbers: [3] },
+    ];
+    const activity = [
+      {
+        name: "other/repo",
+        issues: [4, 5],
+        discussions: [],
+        repository: items[0].repository,
+      },
+      {
+        name: "other/activity_only",
+        issues: [],
+        discussions: [6],
+        repository: repository("other/activity_only"),
+      },
+    ];
+    const issues = [
+      "### Issues (2)",
+      "",
+      "<details>",
+      "<summary>View repositories</summary>",
+      "",
+      "<br>",
+      "",
+      "| Repository | Issues |",
+      "| :--- | ---: |",
+      "| [other/repo](https://github.com/other/repo) | [2](https://github.com/other/repo/issues?q=is%3Aissue+author%3Anktnet1) |",
+      "",
+      "</details>",
+    ].join("\n");
+    const discussions = [
+      "### Discussions (1)",
+      "",
+      "<details>",
+      "<summary>View repositories</summary>",
+      "",
+      "<br>",
+      "",
+      "| Repository | Discussions |",
+      "| :--- | ---: |",
+      "| [other/activity&#95;only](https://github.com/other/activity_only) | [1](https://github.com/other/activity_only/discussions?discussions_q=author%3Anktnet1) |",
+      "",
+      "</details>",
+    ].join("\n");
+    const prOnly = render(settings, items);
+    expect(render(settings, items, activity)).toBe(
+      `${prOnly}\n\n${issues}\n\n${discussions}`,
+    );
+    const pagesUrl = "https://nktnet1.github.io/nktnet1/";
+    expect(render({ ...settings, pagesUrl }, [], activity)).toBe(
+      `Interactive view: <${pagesUrl}>\n\n### Pull Requests\n\n*No matching public merged pull requests.*\n\n${issues}\n\n${discussions}`,
+    );
+    expect(render(settings, items, [])).toBe(prOnly);
+    expect(render(settings, [], activity)).toBe(
+      `### Pull Requests\n\n*No matching public merged pull requests.*\n\n${issues}\n\n${discussions}`,
+    );
+    expect(render(settings, items, [activity[0]])).toBe(
+      `${prOnly}\n\n${issues}`,
+    );
+    expect(render(settings, items, [activity[1]])).toBe(
+      `${prOnly}\n\n${discussions}`,
+    );
+    expect(
+      render(settings, items, [
+        {
+          name: "other/repo",
+          issues: [],
+          discussions: [],
+          repository: items[0].repository,
+        },
+      ]),
+    ).toBe(prOnly);
+    const both = render(settings, items, [
+      {
+        name: "other/repo",
+        issues: [1],
+        discussions: [2, 3],
+        repository: items[0].repository,
+      },
+    ]);
+    expect(both).toContain(
+      "### Issues (1)\n\n<details>\n<summary>View repositories</summary>",
+    );
+    expect(both).toContain(
+      "### Discussions (2)\n\n<details>\n<summary>View repositories</summary>",
+    );
+    expect(both).not.toContain("/discussions/2");
+  });
+
+  it("shares repository badge settings and language overrides with both activity tables", () => {
+    const activity = [
+      {
+        name: "other/activity-only",
+        issues: [1],
+        discussions: [2],
+        repository: repository("other/activity-only", 100, { language: "Go" }),
+      },
+      {
+        name: "other/no-language",
+        issues: [3],
+        discussions: [4],
+        repository: repository("other/no-language"),
+      },
+    ];
+    const settings = config({
+      showLanguage: true,
+      languageOverrides: { "OTHER/activity-only": "Rust" },
+    });
+    const result = render(settings, [], activity);
+    for (const label of ["Issues", "Discussions"]) {
+      const section = result
+        .split(`### ${label} (2)`)[1]
+        .split("</details>")[0];
+      expect(section).toContain(`| Repository | ${label} | Stars | Language |`);
+      expect(section).toContain(
+        "https://img.shields.io/github/stars/other/activity-only?",
+      );
+      expect(section).toContain("message=Rust&color=dea584");
+      expect(section).not.toContain("message=Go");
+      expect(section).toContain(
+        "https://img.shields.io/github/stars/other/no-language?",
+      );
+      expect(section).toMatch(
+        /\| \[!\[Stars for other\/no-language\].*\| {2}\|/,
+      );
+    }
+    const starsOnly = render(config(), [], activity);
+    expect(starsOnly).toContain("| Repository | Issues | Stars |");
+    expect(starsOnly).toContain("| Repository | Discussions | Stars |");
+    expect(starsOnly).not.toContain("| Language |");
+    const languageOnly = render(
+      config({ showStars: false, showLanguage: true }),
+      [],
+      activity,
+    );
+    expect(languageOnly).toContain("| Repository | Issues | Language |");
+    expect(languageOnly).toContain("| Repository | Discussions | Language |");
+    expect(languageOnly).not.toContain("shields.io/github/stars/");
+    expect(languageOnly).toContain("message=Go&color=00add8");
+  });
+
   it("supports hiding stars and renders an empty result", () => {
     const result = render(config({ showStars: false }), [
       { repository: repository("other/repo"), numbers: [1] },
     ]);
     expect(result).toBe(
       [
+        "### Pull Requests",
+        "",
         "**1 external repository** &middot; **1 merged PR**",
         "",
         "| Repository | Pull Requests |",
@@ -593,7 +748,7 @@ describe("render", () => {
       ].join("\n"),
     );
     expect(render(config(), [])).toBe(
-      "*No matching public merged pull requests.*",
+      "### Pull Requests\n\n*No matching public merged pull requests.*",
     );
   });
 });

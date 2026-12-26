@@ -2,7 +2,11 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { type ClassValue, clsx } from "clsx";
 import { Check } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
+import {
+  DropdownMenu,
+  Popover as PopoverPrimitive,
+  Tabs as TabsPrimitive,
+} from "radix-ui";
 import type { ComponentProps } from "react";
 import { twMerge } from "tailwind-merge";
 
@@ -61,7 +65,7 @@ export const MenuContent = ({
       align="end"
       collisionPadding={12}
       className={cn(
-        "z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-36 overflow-y-auto rounded-md border border-line bg-panel p-1 text-ink shadow-lg",
+        "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-36 overflow-y-auto rounded-md border border-line bg-panel p-1 text-ink shadow-lg",
         className,
       )}
       {...props}
@@ -83,24 +87,53 @@ export const MenuRadioItem = ({
   </DropdownMenu.RadioItem>
 );
 
-export const MenuCheckboxItem = ({
-  children,
+export const Popover = PopoverPrimitive.Root;
+export const PopoverTrigger = PopoverPrimitive.Trigger;
+export const PopoverContent = ({
+  className,
   ...props
-}: ComponentProps<typeof DropdownMenu.CheckboxItem>) => (
-  <DropdownMenu.CheckboxItem className={itemClass} {...props}>
-    <span className="flex size-4 shrink-0 items-center justify-center rounded-sm border border-line">
-      <DropdownMenu.ItemIndicator>
-        <Check aria-hidden="true" />
-      </DropdownMenu.ItemIndicator>
-    </span>
-    {children}
-  </DropdownMenu.CheckboxItem>
+}: ComponentProps<typeof PopoverPrimitive.Content>) => (
+  <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Content
+      data-slot="popover-content"
+      sideOffset={5}
+      align="end"
+      collisionPadding={12}
+      className={cn(
+        "z-50 max-h-(--radix-popover-content-available-height) overflow-y-auto rounded-md border border-line bg-panel p-1 text-ink shadow-lg",
+        className,
+      )}
+      {...props}
+    />
+  </PopoverPrimitive.Portal>
 );
 
-export const MenuItem = (props: ComponentProps<typeof DropdownMenu.Item>) => (
-  <DropdownMenu.Item className={itemClass} {...props} />
+export const Tabs = TabsPrimitive.Root;
+
+export const TabsList = (props: ComponentProps<typeof TabsPrimitive.List>) => (
+  <TabsPrimitive.List
+    data-slot="tabs-list"
+    className="mt-5 inline-flex min-h-9 w-fit max-w-full items-center gap-1 rounded-lg bg-subtle p-1 text-muted"
+    {...props}
+  />
 );
 
-export const MenuSeparator = () => (
-  <DropdownMenu.Separator className="my-1 h-px bg-line" />
+export const TabsTrigger = (
+  props: ComponentProps<typeof TabsPrimitive.Trigger>,
+) => (
+  <TabsPrimitive.Trigger
+    data-slot="tabs-trigger"
+    className="inline-flex h-full flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-transparent px-2 py-1 sm:px-3 text-sm font-medium transition-colors outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-link data-[state=active]:border-line data-[state=active]:bg-panel data-[state=active]:text-ink data-[state=active]:shadow-xs"
+    {...props}
+  />
+);
+
+export const TabsContent = (
+  props: ComponentProps<typeof TabsPrimitive.Content>,
+) => (
+  <TabsPrimitive.Content
+    data-slot="tabs-content"
+    className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-link"
+    {...props}
+  />
 );

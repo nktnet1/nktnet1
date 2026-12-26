@@ -24,15 +24,52 @@ const PublicRepositorySchema = v.pipe(
   ),
 );
 
+type CacheKind = "search" | "issues" | "discussions" | "repository";
+
 interface CacheOptions {
   directory: string;
   ttlSeconds: number;
   refresh: boolean;
   offline?: boolean;
   token: string | undefined;
-  onHit: (kind: "search" | "repository", ageMs: number) => void;
+  onHit: (kind: CacheKind, ageMs: number) => void;
   onWarning: () => void;
 }
+
+// Share repository lookups for a single generation, including refreshes and
+// runs without a persistent cache. Known aliases share the canonical entry.
+export const reuseRepositoryRequests = (
+  client: GitHubClient,
+  onReuse: () => void,
+): GitHubClient => {
+  const requests = new Map<string, ReturnType<GitHubClient["repository"]>>();
+  return {
+    ...client,
+    repository: (name) => {
+      const key = name.toLowerCase();
+      const existing = requests.get(key);
+      if (existing !== undefined) {
+        onReuse();
+        return existing;
+      }
+      const pending = client.repository(name).then(
+        (repository) => {
+          const canonical = repository.full_name.toLowerCase();
+          if (!requests.has(canonical)) {
+            requests.set(canonical, pending);
+          }
+          return repository;
+        },
+        (error: unknown) => {
+          requests.delete(key);
+          throw error;
+        },
+      );
+      requests.set(key, pending);
+      return pending;
+    },
+  };
+};
 
 export const cacheClient = (
   client: GitHubClient,
@@ -51,7 +88,7 @@ export const cacheClient = (
     .update(JSON.stringify([1, options.token ?? null]))
     .digest("hex");
   const load = async <T>(
-    kind: "search" | "repository",
+    kind: CacheKind,
     key: string,
     schema: v.GenericSchema<unknown, T>,
     fetchValue: () => Promise<T>,
@@ -118,6 +155,14 @@ export const cacheClient = (
     search: (username) =>
       load("search", username, SearchCacheSchema, () =>
         client.search(username),
+      ),
+    searchIssues: (username) =>
+      load("issues", username, SearchCacheSchema, () =>
+        client.searchIssues(username),
+      ),
+    searchDiscussions: (username) =>
+      load("discussions", username, SearchCacheSchema, () =>
+        client.searchDiscussions(username),
       ),
     repository: (name) =>
       load("repository", name, PublicRepositorySchema, () =>

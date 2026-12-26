@@ -1,7 +1,9 @@
 import { stripVTControlCharacters } from "node:util";
+import type { CollectedActivity } from "./activity.ts";
 import { expandEmojiShortcodes } from "./emoji.ts";
 import type { GitHubClient } from "./github.ts";
 import { languageStyle } from "./languages.ts";
+import { activityRows, activityUrl } from "./repository-view.ts";
 import type { Config, Repository } from "./schemas.ts";
 
 export interface Contribution {
@@ -62,7 +64,7 @@ export type RepositoryProgress =
 
 export const collect = async (
   config: Config,
-  client: GitHubClient,
+  client: Pick<GitHubClient, "search" | "repository">,
   onRepository?: (progress: RepositoryProgress) => void,
 ): Promise<Contribution[]> => {
   const owner = config.username.toLowerCase();
@@ -225,26 +227,106 @@ export const languageFor = (config: Config, repository: Repository) =>
     ([name]) => name.toLowerCase() === repository.full_name.toLowerCase(),
   )?.[1] ?? repository.language;
 
-export const render = (config: Config, items: Contribution[]): string => {
+const renderDetails = (summary: string, table: string) =>
+  [
+    "<details>",
+    `<summary>${summary}</summary>`,
+    "",
+    "<br>",
+    "",
+    table,
+    "",
+    "</details>",
+  ].join("\n");
+
+const row = (cells: string[]) => `| ${cells.join(" | ")} |`;
+
+// All contribution tables use the same repository badges and display settings.
+const badgeColumns = (config: Config) => {
+  const columns: {
+    heading: string;
+    alignment: string;
+    cell: (repository: Repository) => string;
+  }[] = [];
+  if (config.showStars) {
+    columns.push({
+      heading: "Stars",
+      alignment: "---:",
+      cell: (repository) =>
+        `[![Stars for ${plain(repository.full_name)}](https://img.shields.io/github/stars/${repository.full_name}?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/${repository.full_name})`,
+    });
+  }
+  if (config.showLanguage) {
+    columns.push({
+      heading: "Language",
+      alignment: ":---",
+      cell: (repository) => {
+        const language = languageFor(config, repository);
+        return language === null
+          ? ""
+          : `![${plain(language)}](https://img.shields.io/static/v1?${new URLSearchParams({ label: "", message: language, color: languageStyle(language).badge, style: "flat-square" })})`;
+      },
+    });
+  }
+  return columns;
+};
+
+const renderActivity = (
+  activity: CollectedActivity,
+  username: string,
+  badges: ReturnType<typeof badgeColumns>,
+): string[] =>
+  (["issues", "discussions"] as const).flatMap((kind) => {
+    const rows = activityRows(activity, kind);
+    if (rows.length === 0) {
+      return [];
+    }
+    const total = rows.reduce((sum, repo) => sum + repo[kind].length, 0);
+    const label = kind === "issues" ? "Issues" : "Discussions";
+    return [
+      `### ${label} (${formatCount.format(total)})`,
+      renderDetails(
+        "View repositories",
+        [
+          row(["Repository", label, ...badges.map((badge) => badge.heading)]),
+          row([":---", "---:", ...badges.map((badge) => badge.alignment)]),
+          ...rows.map((repo) =>
+            row([
+              `[${plain(repo.name)}](https://github.com/${repo.name})`,
+              `[${formatCount.format(repo[kind].length)}](${activityUrl(repo.name, username, kind)})`,
+              ...badges.map((badge) => badge.cell(repo.repository)),
+            ]),
+          ),
+        ].join("\n"),
+      ),
+    ];
+  });
+
+export const render = (
+  config: Config,
+  items: Contribution[],
+  activity: CollectedActivity = [],
+): string => {
+  const badges = badgeColumns(config);
+  const activitySections = renderActivity(activity, config.username, badges);
   const pagesLink =
     config.pagesUrl === undefined
       ? []
       : [`Interactive view: <${config.pagesUrl}>`];
   if (items.length === 0) {
-    return ["*No matching public merged pull requests.*", ...pagesLink].join(
-      "\n\n",
-    );
+    return [
+      ...pagesLink,
+      "### Pull Requests",
+      "*No matching public merged pull requests.*",
+      ...activitySections,
+    ].join("\n\n");
   }
-  const headings = ["Repository", "Pull Requests"];
-  const alignment = [":---", "---:"];
-  if (config.showStars) {
-    headings.push("Stars");
-    alignment.push("---:");
-  }
-  if (config.showLanguage) {
-    headings.push("Language");
-    alignment.push(":---");
-  }
+  const headings = [
+    "Repository",
+    "Pull Requests",
+    ...badges.map((badge) => badge.heading),
+  ];
+  const alignment = [":---", "---:", ...badges.map((badge) => badge.alignment)];
   if (config.showDescriptions) {
     headings.push("Description");
     alignment.push(":---");
@@ -253,7 +335,6 @@ export const render = (config: Config, items: Contribution[]): string => {
     headings.push("PR links");
     alignment.push(":---");
   }
-  const row = (cells: string[]) => `| ${cells.join(" | ")} |`;
   const priorityFor = createPriorityLookup(config);
   const rowsByPriority: [string[], string[], string[], string[]] = [
     [],
@@ -270,19 +351,7 @@ export const render = (config: Config, items: Contribution[]): string => {
       `[${plain(repository.full_name)}](${url})`,
       `[${formatCount.format(numbers.length)}](${url}/pulls?${query})`,
     ];
-    if (config.showStars) {
-      cells.push(
-        `[![Stars for ${plain(repository.full_name)}](https://img.shields.io/github/stars/${repository.full_name}?style=flat-square&label=%E2%98%85&color=57606a)](${url})`,
-      );
-    }
-    if (config.showLanguage) {
-      const language = languageFor(config, repository);
-      cells.push(
-        language === null
-          ? ""
-          : `![${plain(language)}](https://img.shields.io/static/v1?${new URLSearchParams({ label: "", message: language, color: languageStyle(language).badge, style: "flat-square" })})`,
-      );
-    }
+    cells.push(...badges.map((badge) => badge.cell(repository)));
     if (config.showDescriptions) {
       cells.push(plain(expandEmojiShortcodes(repository.description ?? "")));
     }
@@ -303,7 +372,7 @@ export const render = (config: Config, items: Contribution[]): string => {
     0,
   );
   const summary = `**${formatCount.format(items.length)} external ${items.length === 1 ? "repository" : "repositories"}** &middot; **${formatCount.format(totalPRs)} merged ${totalPRs === 1 ? "PR" : "PRs"}**`;
-  const sections = [summary, ...pagesLink];
+  const sections = [...pagesLink, "### Pull Requests", summary];
   const [visibleRows, secondaryRows, documentationRows, deprioritizedRows] =
     rowsByPriority;
   if (visibleRows.length > 0) {
@@ -315,16 +384,7 @@ export const render = (config: Config, items: Contribution[]): string => {
     ...deprioritizedRows,
   ];
   if (collapsedRows.length > 0) {
-    sections.push(
-      [
-        "<details>",
-        "<summary>More contributions</summary>",
-        "",
-        table(collapsedRows),
-        "",
-        "</details>",
-      ].join("\n"),
-    );
+    sections.push(renderDetails("More contributions", table(collapsedRows)));
   }
-  return sections.join("\n\n");
+  return [...sections, ...activitySections].join("\n\n");
 };
