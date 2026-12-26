@@ -46,6 +46,28 @@ export const selectedLanguagesFromQuery = (
   available: readonly string[],
 ) => available.filter((language) => selected.includes(language));
 
+// Search changes the available choices, not the applied repository filters.
+export const matchingLanguages = (
+  available: readonly string[],
+  search: string,
+) => {
+  const term = search.trim().toLowerCase();
+  return available.filter((language) => language.toLowerCase().includes(term));
+};
+
+export const updateSelectedLanguages = (
+  selected: readonly string[],
+  affected: readonly string[],
+  checked: boolean,
+  available: readonly string[],
+) =>
+  selectedLanguagesFromQuery(
+    checked
+      ? [...selected, ...affected]
+      : selected.filter((language) => !affected.includes(language)),
+    available,
+  );
+
 // Old combined views resolve to one tab (PRs first, then issues, then discussions).
 export const contributionTypeFromQuery = (
   types: string | null,

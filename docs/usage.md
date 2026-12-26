@@ -377,7 +377,12 @@ so that the next generation fetches the additional metadata without invalidating
 search cache entries.
 
 The language dropdown supports multiple selections (any selected language
-matches), removable filter chips and clearing the selection. The site includes
+matches), case-insensitive search within the list, and selecting or deselecting
+all matching languages without changing hidden selections. Its search resets
+when closed; the repository search and URL-backed language selections are
+independent. Clear filters (or deselecting the last language) restores all
+repositories, including those without a primary language. Filter chips can also
+be removed individually. The site includes
 a visible-result count and sorting by repository name, merged PR count, star
 count at the last generation or primary language. Click a column header to
 cycle through ascending, descending and unsorted, with a Lucide indicator

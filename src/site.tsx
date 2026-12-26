@@ -12,7 +12,6 @@ import {
   ArrowDownUp,
   ArrowUp,
   ChevronDown,
-  ListFilter,
   Monitor,
   Moon,
   Search,
@@ -27,16 +26,14 @@ import {
 } from "nuqs";
 import { Fragment, useLayoutEffect, useMemo, useState } from "react";
 import * as v from "valibot";
+import { LanguageFilter } from "./components/language-filter.tsx";
 import {
   Button,
   Input,
   Menu,
-  MenuCheckboxItem,
   MenuContent,
-  MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
-  MenuSeparator,
   MenuTrigger,
   Tabs,
   TabsContent,
@@ -50,6 +47,7 @@ import {
   selectedLanguagesFromQuery,
   sortingFromQuery,
   sortingToQuery,
+  updateSelectedLanguages,
 } from "./query.ts";
 import {
   activityUrl,
@@ -334,6 +332,11 @@ export const App = ({ profile }: { profile: Profile }) => {
     () => selectedLanguagesFromQuery(languageQuery, languages),
     [languageQuery, languages],
   );
+  const changeLanguages = (items: readonly string[], checked: boolean) => {
+    void setLanguageQuery((current) =>
+      updateSelectedLanguages(current, items, checked, languages),
+    );
+  };
   const findRepositories = useMemo(
     () => createRepositorySearch(eligibleRows),
     [eligibleRows],
@@ -392,59 +395,14 @@ export const App = ({ profile }: { profile: Profile }) => {
             }}
           />
         </div>
-        <Menu modal={false}>
-          <MenuTrigger asChild>
-            <Button
-              aria-label="Languages"
-              className="w-full min-w-0 justify-start"
-            >
-              <ListFilter aria-hidden="true" />
-              <span className="truncate">
-                {selectedLanguages.length === 0
-                  ? "All languages"
-                  : `Languages (${selectedLanguages.length})`}
-              </span>
-              <ChevronDown aria-hidden="true" className="ml-auto text-muted" />
-            </Button>
-          </MenuTrigger>
-          <MenuContent className="w-56">
-            {languages.map((item) => (
-              <MenuCheckboxItem
-                key={item}
-                checked={selectedLanguages.includes(item)}
-                onSelect={(event) => event.preventDefault()}
-                onCheckedChange={(checked) => {
-                  void setLanguageQuery((current) =>
-                    selectedLanguagesFromQuery(
-                      checked
-                        ? [...current, item]
-                        : current.filter((language) => language !== item),
-                      languages,
-                    ),
-                  );
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{
-                    backgroundColor: `#${languageStyle(item).badge}`,
-                  }}
-                />
-                <span className="truncate">{item}</span>
-              </MenuCheckboxItem>
-            ))}
-            <MenuSeparator />
-            <MenuItem
-              disabled={selectedLanguages.length === 0}
-              onSelect={() => {
-                void setLanguageQuery([]);
-              }}
-            >
-              Clear filters
-            </MenuItem>
-          </MenuContent>
-        </Menu>
+        <LanguageFilter
+          languages={languages}
+          selected={selectedLanguages}
+          onSelectionChange={changeLanguages}
+          onClear={() => {
+            void setLanguageQuery([]);
+          }}
+        />
       </div>
       {selectedLanguages.length > 0 && (
         <fieldset className="mt-3 flex min-w-0 flex-wrap gap-1.5">
@@ -454,14 +412,7 @@ export const App = ({ profile }: { profile: Profile }) => {
               key={language}
               className="h-7 gap-1.5 rounded-full px-2.5 text-xs"
               aria-label={`Remove ${language} filter`}
-              onClick={() => {
-                void setLanguageQuery((current) =>
-                  selectedLanguagesFromQuery(
-                    current.filter((item) => item !== language),
-                    languages,
-                  ),
-                );
-              }}
+              onClick={() => changeLanguages([language], false)}
             >
               <span
                 aria-hidden="true"

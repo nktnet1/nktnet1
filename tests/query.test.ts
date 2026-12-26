@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   contributionTypeFromQuery,
   contributionTypeToQuery,
+  matchingLanguages,
   selectedLanguagesFromQuery,
   sortingFromQuery,
   sortingToQuery,
+  updateSelectedLanguages,
 } from "../src/query.ts";
 
 describe("URL state validation", () => {
@@ -43,6 +45,45 @@ describe("URL state validation", () => {
     ).toEqual(["C#", "C++", "Go", "TypeScript"]);
     expect(selectedLanguagesFromQuery([], ["Go"])).toEqual([]);
     expect(selectedLanguagesFromQuery(["Go"], [])).toEqual([]);
+  });
+});
+
+describe("Language filter selection", () => {
+  const available = ["C#", "C++", "Go", "JavaScript", "TypeScript"];
+  it("matches language substrings case-insensitively, ignoring surrounding whitespace", () => {
+    expect(matchingLanguages(available, "  SCRIPT ")).toEqual([
+      "JavaScript",
+      "TypeScript",
+    ]);
+    expect(matchingLanguages(available, "c++")).toEqual(["C++"]);
+    expect(matchingLanguages(available, " ")).toEqual(available);
+    expect(matchingLanguages(available, "unknown")).toEqual([]);
+    expect(matchingLanguages([], "")).toEqual([]);
+  });
+  it("selects and deselects matching languages without disturbing hidden selections", () => {
+    const matching = matchingLanguages(available, "script");
+    const selected = updateSelectedLanguages(
+      ["Go", "TypeScript", "Go", "Unknown"],
+      matching,
+      true,
+      available,
+    );
+    expect(selected).toEqual(["Go", "JavaScript", "TypeScript"]);
+    expect(
+      updateSelectedLanguages(selected, matching, false, available),
+    ).toEqual(["Go"]);
+    expect(updateSelectedLanguages(["Go"], available, true, available)).toEqual(
+      available,
+    );
+    expect(
+      updateSelectedLanguages(available, available, false, available),
+    ).toEqual([]);
+    expect(updateSelectedLanguages(["Go"], [], false, available)).toEqual([
+      "Go",
+    ]);
+    expect(updateSelectedLanguages(["Go"], [], true, available)).toEqual([
+      "Go",
+    ]);
   });
 });
 

@@ -130,7 +130,7 @@ describe("Static contribution site", () => {
       .toBeVisible();
     const status = page.getByRole("status");
     await expect.element(status).toBeEmptyDOMElement();
-    const search = page.getByRole("searchbox");
+    const search = page.getByRole("searchbox", { name: "Search", exact: true });
     await search.fill("beta");
     await expect.element(status).toHaveTextContent("1 of 1 repository");
     await search.fill("   ");
@@ -148,7 +148,10 @@ describe("Static contribution site", () => {
             <App profile={profile} />
           </NuqsTestingAdapter>,
         );
-        const search = page.getByRole("searchbox");
+        const search = page.getByRole("searchbox", {
+          name: "Search",
+          exact: true,
+        });
         const languages = page.getByRole("button", { name: "Languages" });
         const status = page.getByRole("status");
         const section = page.getByRole("region", {
@@ -307,11 +310,13 @@ describe("Static contribution site", () => {
       .toEqual(["owner/none", "owner/zeta", "owner/beta", "other/alpha"]);
     await expect.element(betaDescription).toBeVisible();
     await expect.element(alphaDescription).toBeVisible();
-    await page.getByRole("searchbox").fill("PDF converter");
+    await page
+      .getByRole("searchbox", { name: "Search", exact: true })
+      .fill("PDF converter");
     await expect.poll(names).toEqual(["other/alpha"]);
     await expect.element(betaDescription).not.toBeInTheDocument();
     await expect.element(alphaDescription).toBeVisible();
-    await page.getByRole("searchbox").fill("");
+    await page.getByRole("searchbox", { name: "Search", exact: true }).fill("");
     await expect.element(betaDescription).toBeVisible();
     await expect.element(alphaDescription).toBeVisible();
     await beta.click();
@@ -403,7 +408,7 @@ describe("Static contribution site", () => {
         <App profile={profile} />
       </NuqsTestingAdapter>,
     );
-    const search = page.getByRole("searchbox");
+    const search = page.getByRole("searchbox", { name: "Search", exact: true });
     await expect.element(search).toHaveAttribute("placeholder", "e.g. auth");
     await search.fill("  OWNER  ");
     await expect
@@ -459,15 +464,15 @@ describe("Static contribution site", () => {
     });
     await languages.click();
     await expect
-      .element(page.getByRole("menuitem", { name: "Clear filters" }))
-      .toHaveAttribute("aria-disabled", "true");
-    const typescript = page.getByRole("menuitemcheckbox", {
+      .element(page.getByRole("button", { name: "Clear filters" }))
+      .toBeDisabled();
+    const typescript = page.getByRole("checkbox", {
       name: "TypeScript",
       exact: true,
     });
-    const go = page.getByRole("menuitemcheckbox", { name: "Go", exact: true });
+    const go = page.getByRole("checkbox", { name: "Go", exact: true });
     await typescript.click();
-    await expect.element(typescript).toHaveAttribute("aria-checked", "true");
+    await expect.element(typescript).toBeChecked();
     await expect.poll(names).toEqual(["owner/beta", "owner/zeta"]);
     await expect
       .element(page.getByRole("status"))
@@ -479,20 +484,136 @@ describe("Static contribution site", () => {
     await typescript.click();
     await expect.poll(names).toEqual(["other/alpha"]);
     await typescript.click();
-    await page.getByRole("searchbox").click();
-    await page.getByRole("searchbox").fill("PDF");
+    await page.getByRole("searchbox", { name: "Search", exact: true }).click();
+    await page
+      .getByRole("searchbox", { name: "Search", exact: true })
+      .fill("PDF");
     await expect.poll(names).toEqual(["other/alpha"]);
     await page.getByRole("button", { name: "Remove Go filter" }).click();
     await expect.poll(names).toEqual([]);
     await languages.click();
-    await page.getByRole("menuitem", { name: "Clear filters" }).click();
+    await page.getByRole("button", { name: "Clear filters" }).click();
     await expect.poll(names).toEqual(["other/alpha"]);
     await expect.element(languages).toHaveTextContent("All languages");
     await expect
       .element(page.getByRole("status"))
       .toHaveTextContent("1 of 4 repositories");
-    await page.getByRole("searchbox").fill("");
+    await page.getByRole("searchbox", { name: "Search", exact: true }).fill("");
     await expect.element(page.getByRole("status")).toBeEmptyDOMElement();
+  });
+  it("searches languages and bulk-selects only matching options, preserving hidden selections", async () => {
+    const onUrlUpdate = vi.fn();
+    const extraLanguage = {
+      ...profile,
+      repositories: [
+        ...profile.repositories,
+        {
+          ...profile.repositories[0],
+          name: "owner/js",
+          language: "JavaScript",
+        },
+      ],
+    };
+    await render(
+      <NuqsTestingAdapter hasMemory onUrlUpdate={onUrlUpdate}>
+        <App profile={extraLanguage} />
+      </NuqsTestingAdapter>,
+    );
+    const trigger = page.getByRole("button", {
+      name: "Languages",
+      exact: true,
+    });
+    const menu = page.getByRole("dialog", { name: "Filter by language" });
+    const search = menu.getByRole("searchbox", { name: "Search languages" });
+    const go = menu.getByRole("checkbox", { name: "Go", exact: true });
+    const ts = menu.getByRole("checkbox", { name: "TypeScript", exact: true });
+    const js = menu.getByRole("checkbox", { name: "JavaScript", exact: true });
+    const selectAll = menu.getByRole("button", {
+      name: "Select all",
+      exact: true,
+    });
+    const deselectAll = menu.getByRole("button", {
+      name: "Deselect all",
+      exact: true,
+    });
+    await trigger.click();
+    await expect.element(search).toHaveFocus();
+    await selectAll.click();
+    await expect.element(go).toBeChecked();
+    await expect.element(js).toBeChecked();
+    await expect.element(ts).toBeChecked();
+    await expect
+      .poll(names)
+      .toEqual(["owner/beta", "other/alpha", "owner/zeta", "owner/js"]);
+    await deselectAll.click();
+    await expect.poll(names).toHaveLength(5);
+    await expect.element(trigger).toHaveTextContent("All languages");
+    await go.click();
+    await search.fill("  SCRIPT  ");
+    await expect.element(go).not.toBeInTheDocument();
+    await expect.element(ts).toBeVisible();
+    await expect.element(js).toBeVisible();
+    await expect.poll(names).toEqual(["other/alpha"]);
+    await expect
+      .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.get("languages"))
+      .toBe("Go");
+    await menu
+      .getByRole("button", { name: "Select all matching", exact: true })
+      .click();
+    await expect.element(ts).toBeChecked();
+    await expect.element(js).toBeChecked();
+    await expect
+      .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.get("languages"))
+      .toBe("Go,JavaScript,TypeScript");
+    await expect.poll(names).toHaveLength(4);
+    await menu
+      .getByRole("button", { name: "Deselect all matching", exact: true })
+      .click();
+    await expect.element(ts).not.toBeChecked();
+    await expect.element(js).not.toBeChecked();
+    await expect.poll(names).toEqual(["other/alpha"]);
+    await search.fill("does not exist");
+    await expect
+      .element(menu.getByText("No matching languages."))
+      .toBeVisible();
+    await expect
+      .element(menu.getByRole("button", { name: "Select all matching" }))
+      .toBeDisabled();
+    await expect.poll(names).toEqual(["other/alpha"]);
+    await userEvent.keyboard("{Escape}");
+    await expect.element(menu).not.toBeInTheDocument();
+    await expect.element(trigger).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(search).toHaveFocus();
+    await expect.element(search).toHaveValue("");
+    await expect.element(go).toBeChecked();
+    await menu.getByRole("button", { name: "Clear filters" }).click();
+    await expect.element(go).not.toBeChecked();
+    await expect.poll(names).toHaveLength(5);
+    await expect
+      .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.has("languages"))
+      .toBe(false);
+  });
+  it("handles tabs with no known languages", async () => {
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App
+          profile={{ ...profile, repositories: [profile.repositories[2]] }}
+        />
+      </NuqsTestingAdapter>,
+    );
+    await page.getByRole("button", { name: "Languages", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "Filter by language" });
+    await expect
+      .element(menu.getByText("No matching languages."))
+      .toBeVisible();
+    await expect
+      .element(menu.getByRole("button", { name: "Select all", exact: true }))
+      .toBeDisabled();
+    await expect
+      .element(menu.getByRole("button", { name: "Clear filters" }))
+      .toBeDisabled();
+    await expect.poll(names).toEqual(["owner/none"]);
   });
   it("restores query parameters and updates the URL when controls change", async () => {
     const original = window.location.href;
@@ -508,7 +629,9 @@ describe("Static contribution site", () => {
     const params = () => new URLSearchParams(window.location.search);
     try {
       await expect.poll(names).toEqual(["owner/beta", "owner/zeta"]);
-      await expect.element(page.getByRole("searchbox")).toHaveValue("owner");
+      await expect
+        .element(page.getByRole("searchbox", { name: "Search", exact: true }))
+        .toHaveValue("owner");
       await expect
         .element(page.getByRole("button", { name: "Languages" }))
         .toHaveTextContent("Languages (2)");
@@ -520,7 +643,10 @@ describe("Static contribution site", () => {
         .poll(() => params().has("sort") || params().has("order"))
         .toBe(false);
       const historyLength = window.history.length;
-      const search = page.getByRole("searchbox");
+      const search = page.getByRole("searchbox", {
+        name: "Search",
+        exact: true,
+      });
       await search.fill("PDF");
       await expect.poll(() => params().get("q")).toBe("PDF");
       expect(window.history.length).toBe(historyLength);
@@ -627,7 +753,9 @@ describe("Static contribution site", () => {
     await expect
       .element(page.getByText("Archived", { exact: true }))
       .toBeVisible();
-    await page.getByRole("searchbox").fill("MIT");
+    await page
+      .getByRole("searchbox", { name: "Search", exact: true })
+      .fill("MIT");
     await expect.poll(names).toEqual(["owner/none"]);
     await expect.element(website).toBeVisible();
     await expect
@@ -840,9 +968,11 @@ describe("Separate contribution tabs", () => {
     await expect.element(page.getByText("MIT", { exact: true })).toBeVisible();
     await column("Stars").click();
     await expect.poll(names).toEqual(["other/issue-only", "owner/beta"]);
-    await page.getByRole("searchbox").fill("storage");
+    await page
+      .getByRole("searchbox", { name: "Search", exact: true })
+      .fill("storage");
     await expect.poll(names).toEqual(["other/issue-only"]);
-    await page.getByRole("searchbox").fill("");
+    await page.getByRole("searchbox", { name: "Search", exact: true }).fill("");
     await tab("Discussions").click();
     const discussionRow = page.getByRole("row").filter({
       has: page.getByRole("link", {
@@ -859,7 +989,7 @@ describe("Separate contribution tabs", () => {
       .element(discussionRow.getByText("Python", { exact: true }))
       .toBeVisible();
     await page.getByRole("button", { name: "Languages" }).click();
-    await page.getByRole("menuitemcheckbox", { name: "Python" }).click();
+    await page.getByRole("checkbox", { name: "Python" }).click();
     await expect.poll(names).toEqual(["other/discussion-only"]);
   });
   it("sorts and searches the active tab, ignores incompatible sorts, and retains compatible language filters", async () => {
@@ -887,7 +1017,9 @@ describe("Separate contribution tabs", () => {
     await column("Discussions").click();
     await expect.poll(names).toEqual(["other/discussion-only", "owner/beta"]);
     await column("Discussions").click();
-    await page.getByRole("searchbox").fill("issue-only");
+    await page
+      .getByRole("searchbox", { name: "Search", exact: true })
+      .fill("issue-only");
     await expect
       .element(page.getByText("No matching repositories."))
       .toBeVisible();
@@ -896,10 +1028,12 @@ describe("Separate contribution tabs", () => {
     await expect
       .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.get("view"))
       .toBe("issues");
-    await expect.element(page.getByRole("searchbox")).toHaveValue("issue-only");
-    await page.getByRole("searchbox").fill("");
+    await expect
+      .element(page.getByRole("searchbox", { name: "Search", exact: true }))
+      .toHaveValue("issue-only");
+    await page.getByRole("searchbox", { name: "Search", exact: true }).fill("");
     await page.getByRole("button", { name: "Languages" }).click();
-    await page.getByRole("menuitemcheckbox", { name: "TypeScript" }).click();
+    await page.getByRole("checkbox", { name: "TypeScript" }).click();
     await expect.poll(names).toEqual(["owner/beta"]);
   });
   it("honours legacy activity links and supports keyboard navigation between tabs", async () => {
