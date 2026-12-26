@@ -144,24 +144,55 @@ describe("Static contribution site", () => {
       .element(page.getByRole("button", { name: "Sort", exact: true }))
       .not.toBeInTheDocument();
   });
-  it("exposes descriptions on hover and in a keyboard-accessible popover", async () => {
+  it("expands descriptions inline with one open repository at a time", async () => {
     await render(<App profile={profile} />);
+    const alpha = page.getByRole("button", {
+      name: "Description for other/alpha",
+    });
+    const beta = page.getByRole("button", {
+      name: "Description for owner/beta",
+    });
+    const alphaDescription = page.getByText("PDF converter", { exact: true });
+    const betaDescription = page.getByText("Database scheduling", {
+      exact: true,
+    });
     await expect
       .element(page.getByRole("link", { name: "other/alpha" }))
       .toHaveAttribute("title", "PDF converter");
     await expect
-      .element(page.getByRole("button", { name: "About owner/none" }))
+      .element(page.getByRole("button", { name: "Description for owner/none" }))
       .not.toBeInTheDocument();
-    const trigger = page.getByRole("button", { name: "About other/alpha" });
-    const description = page.getByRole("dialog", { name: "About other/alpha" });
-    await trigger.click();
-    await expect.element(description).toBeVisible();
-    await expect.element(description).toHaveTextContent("PDF converter");
-    await userEvent.keyboard("{Escape}");
-    await expect.element(description).not.toBeInTheDocument();
+    await expect.element(alpha).toHaveAttribute("aria-expanded", "false");
+    await expect
+      .element(alpha)
+      .toHaveAttribute("aria-controls", "description-other/alpha");
+    await expect.element(alphaDescription).not.toBeVisible();
+    await alpha.click();
+    await expect.element(alpha).toHaveAttribute("aria-expanded", "true");
+    await expect.element(alphaDescription).toBeVisible();
+    await expect.element(betaDescription).not.toBeVisible();
+    await beta.click();
+    await expect.element(alphaDescription).not.toBeVisible();
+    await expect.element(betaDescription).toBeVisible();
+    await expect.element(alpha).toHaveAttribute("aria-expanded", "false");
     await userEvent.keyboard("{Enter}");
-    await expect.element(description).toBeVisible();
-    await userEvent.keyboard("{Escape}");
+    await expect.element(betaDescription).not.toBeVisible();
+    await expect.element(beta).toHaveAttribute("aria-expanded", "false");
+    await userEvent.keyboard(" ");
+    await expect.element(betaDescription).toBeVisible();
+    const stars = page.getByRole("button", { name: "Stars", exact: true });
+    await stars.click();
+    await expect
+      .poll(names)
+      .toEqual(["owner/none", "owner/zeta", "owner/beta", "other/alpha"]);
+    await expect.element(betaDescription).toBeVisible();
+    await page.getByRole("searchbox").fill("PDF converter");
+    await expect.poll(names).toEqual(["other/alpha"]);
+    await expect.element(betaDescription).not.toBeInTheDocument();
+    await page.getByRole("searchbox").fill("");
+    await expect.element(betaDescription).toBeVisible();
+    await beta.click();
+    await expect.element(betaDescription).not.toBeVisible();
   });
   it("searches descriptions, languages and names with typo tolerance", async () => {
     await render(<App profile={profile} />);

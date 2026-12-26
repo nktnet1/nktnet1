@@ -257,11 +257,13 @@ one-character typo-tolerant fallback for longer queries that have no matches.
 The search placeholder gives an example (`e.g. PDF converter`). Descriptions
 are already returned by repository metadata requests and are copied into the
 validated public snapshot without extra API requests. Descriptions stay out of
-the default README display. On Pages, hover over a repository link or open the
-info icon beside it to read the full description.
-The info popover also works with touch and keyboard navigation. Repositories
-without descriptions have no info icon. Older snapshots remain valid, but
-regenerate once to enable description search and display.
+the default README display. On Pages, expand the chevron beside a repository
+to read its full description inline beneath the row. Click again to collapse
+it. Only one description is expanded at a time, and it stays with its
+repository when sorting or filtering. The chevron works with touch and keyboard
+navigation, and repository links also provide a native hover preview.
+Repositories without descriptions have no chevron. Older snapshots remain
+valid, but regenerate once to enable description search and display.
 
 The language dropdown supports multiple selections (any selected language
 matches), removable filter chips and clearing the selection. The site includes

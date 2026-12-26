@@ -12,7 +12,7 @@ import {
   ArrowDownUp,
   ArrowUp,
   ChevronDown,
-  Info,
+  ChevronRight,
   ListFilter,
   Monitor,
   Moon,
@@ -20,14 +20,11 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import { useLayoutEffect, useMemo, useState } from "react";
+import { Fragment, useLayoutEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as v from "valibot";
 import {
   Button,
-  DescriptionPopover,
-  DescriptionPopoverContent,
-  DescriptionPopoverTrigger,
   Input,
   Menu,
   MenuCheckboxItem,
@@ -71,42 +68,20 @@ const themeLabels: Record<Theme, string> = {
   light: "Light",
   dark: "Dark",
 };
+const descriptionId = (name: string) => `description-${name}`;
 const columnsFor = (username: string) =>
   helper.columns([
     helper.accessor("name", {
       header: "Repository",
       sortFn: "text",
       cell: ({ getValue, row }) => (
-        <div className="flex items-center gap-1.5">
-          <a
-            className={link}
-            href={`https://github.com/${getValue()}`}
-            title={row.original.description || undefined}
-          >
-            {getValue()}
-          </a>
-          {row.original.description && (
-            <DescriptionPopover>
-              <DescriptionPopoverTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={`About ${getValue()}`}
-                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
-                >
-                  <Info aria-hidden="true" className="size-4" />
-                </button>
-              </DescriptionPopoverTrigger>
-              <DescriptionPopoverContent aria-label={`About ${getValue()}`}>
-                <p className="font-medium text-ink wrap-anywhere">
-                  {getValue()}
-                </p>
-                <p className="mt-1 text-muted wrap-anywhere">
-                  {row.original.description}
-                </p>
-              </DescriptionPopoverContent>
-            </DescriptionPopover>
-          )}
-        </div>
+        <a
+          className={link}
+          href={`https://github.com/${getValue()}`}
+          title={row.original.description || undefined}
+        >
+          {getValue()}
+        </a>
       ),
     }),
     helper.accessor("mergedPRs", {
@@ -164,6 +139,9 @@ export const App = ({ profile }: { profile: Profile }) => {
   const [query, setQuery] = useState("");
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
   const [sorting, setSorting] = useState<SortingState>([]);
+  const [expandedRepository, setExpandedRepository] = useState<string | null>(
+    null,
+  );
   const columns = useMemo(
     () => columnsFor(profile.username),
     [profile.username],
@@ -401,16 +379,64 @@ export const App = ({ profile }: { profile: Profile }) => {
           </thead>
           <tbody className="divide-y divide-line">
             {rows.map((row) => (
-              <tr key={row.id} className="hover:bg-subtle">
-                {row.getAllCells().map((cell) => (
-                  <td
-                    key={cell.id}
-                    className="px-3 py-3 align-middle wrap-anywhere sm:px-4"
+              <Fragment key={row.id}>
+                <tr className="hover:bg-subtle">
+                  {row.getAllCells().map((cell) => (
+                    <td
+                      key={cell.id}
+                      className="px-3 py-3 align-middle wrap-anywhere sm:px-4"
+                    >
+                      {cell.column.id === "name" ? (
+                        <div className="flex items-center gap-1.5">
+                          {row.original.description ? (
+                            <button
+                              type="button"
+                              aria-label={`Description for ${row.original.name}`}
+                              aria-expanded={expandedRepository === row.id}
+                              aria-controls={descriptionId(row.id)}
+                              onClick={() =>
+                                setExpandedRepository((current) =>
+                                  current === row.id ? null : row.id,
+                                )
+                              }
+                              className="group inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+                            >
+                              <ChevronRight
+                                aria-hidden="true"
+                                className="size-4 transition-transform group-aria-expanded:rotate-90 motion-reduce:transition-none"
+                              />
+                            </button>
+                          ) : (
+                            <span
+                              aria-hidden="true"
+                              className="size-7 shrink-0"
+                            />
+                          )}
+                          <table.FlexRender cell={cell} />
+                        </div>
+                      ) : (
+                        <table.FlexRender cell={cell} />
+                      )}
+                    </td>
+                  ))}
+                </tr>
+                {row.original.description && (
+                  <tr
+                    id={descriptionId(row.id)}
+                    hidden={expandedRepository !== row.id}
+                    className="bg-subtle"
                   >
-                    <table.FlexRender cell={cell} />
-                  </td>
-                ))}
-              </tr>
+                    <td
+                      colSpan={columns.length}
+                      className="py-3 pr-3 pl-[2.875rem] sm:pr-4 sm:pl-[3.125rem]"
+                    >
+                      <p className="max-w-3xl text-sm leading-relaxed text-muted wrap-anywhere">
+                        {row.original.description}
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
             {rows.length === 0 && (
               <tr>
