@@ -12,7 +12,6 @@ import {
   ArrowDownUp,
   ArrowUp,
   ChevronDown,
-  ChevronRight,
   ListFilter,
   Monitor,
   Moon,
@@ -380,15 +379,16 @@ export const App = ({ profile }: { profile: Profile }) => {
           <tbody className="divide-y divide-line">
             {rows.map((row) => (
               <Fragment key={row.id}>
-                <tr className="hover:bg-subtle">
+                <tr className="transition-colors hover:bg-subtle/40 motion-reduce:transition-none">
                   {row.getAllCells().map((cell) => (
                     <td
                       key={cell.id}
                       className="px-3 py-3 align-middle wrap-anywhere sm:px-4"
                     >
                       {cell.column.id === "name" ? (
-                        <div className="flex items-center gap-1.5">
-                          {row.original.description ? (
+                        <div className="flex items-center gap-1">
+                          <table.FlexRender cell={cell} />
+                          {row.original.description && (
                             <button
                               type="button"
                               aria-label={`Description for ${row.original.name}`}
@@ -399,20 +399,14 @@ export const App = ({ profile }: { profile: Profile }) => {
                                   current === row.id ? null : row.id,
                                 )
                               }
-                              className="group inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+                              className="group inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted/70 transition-colors hover:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link motion-reduce:transition-none"
                             >
-                              <ChevronRight
+                              <ChevronDown
                                 aria-hidden="true"
-                                className="size-4 transition-transform group-aria-expanded:rotate-90 motion-reduce:transition-none"
+                                className="size-3.5 transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none"
                               />
                             </button>
-                          ) : (
-                            <span
-                              aria-hidden="true"
-                              className="size-7 shrink-0"
-                            />
                           )}
-                          <table.FlexRender cell={cell} />
                         </div>
                       ) : (
                         <table.FlexRender cell={cell} />
@@ -424,12 +418,9 @@ export const App = ({ profile }: { profile: Profile }) => {
                   <tr
                     id={descriptionId(row.id)}
                     hidden={expandedRepository !== row.id}
-                    className="bg-subtle"
+                    className="bg-subtle/40"
                   >
-                    <td
-                      colSpan={columns.length}
-                      className="py-3 pr-3 pl-[2.875rem] sm:pr-4 sm:pl-[3.125rem]"
-                    >
+                    <td colSpan={columns.length} className="px-3 py-3 sm:px-4">
                       <p className="max-w-3xl text-sm leading-relaxed text-muted wrap-anywhere">
                         {row.original.description}
                       </p>

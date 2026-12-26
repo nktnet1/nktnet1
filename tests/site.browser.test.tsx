@@ -156,9 +156,12 @@ describe("Static contribution site", () => {
     const betaDescription = page.getByText("Database scheduling", {
       exact: true,
     });
-    await expect
-      .element(page.getByRole("link", { name: "other/alpha" }))
-      .toHaveAttribute("title", "PDF converter");
+    const alphaLink = page.getByRole("link", { name: "other/alpha" });
+    await expect.element(alphaLink).toHaveAttribute("title", "PDF converter");
+    expect(alphaLink.element().nextElementSibling).toBe(alpha.element());
+    expect(alpha.element().getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      alphaLink.element().getBoundingClientRect().right,
+    );
     await expect
       .element(page.getByRole("button", { name: "Description for owner/none" }))
       .not.toBeInTheDocument();
