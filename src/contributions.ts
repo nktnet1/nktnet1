@@ -229,14 +229,15 @@ export const render = (config: Config, items: Contribution[]): string => {
     ];
     if (config.showStars) {
       cells.push(
-        `[![Stars for ${plain(repository.full_name)}](https://img.shields.io/github/stars/${repository.full_name}?style=flat-square&label=%E2%98%85&color=57606a)](${url}/stargazers)`,
+        `[![Stars for ${plain(repository.full_name)}](https://img.shields.io/github/stars/${repository.full_name}?style=flat-square&label=%E2%98%85&color=57606a)](${url})`,
       );
     }
     if (config.showLanguage) {
+      const language = repository.language;
       cells.push(
-        repository.language === null
+        language === null
           ? ""
-          : `![Primary language for ${plain(repository.full_name)}](https://img.shields.io/github/languages/top/${repository.full_name}?style=flat-square&label=)`,
+          : `![${plain(language)}](https://img.shields.io/static/v1?${new URLSearchParams({ label: "", message: language, color: "007ec6", style: "flat-square" })})`,
       );
     }
     if (config.showDescriptions) {

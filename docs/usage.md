@@ -111,7 +111,7 @@ defaults shown below. The names in the lists are examples. The checked-in
 | `sortBy`                    | `weighted` (default), `stars`, `contributions`, or `name`. Numeric sorts are descending, with alphabetical tie-breaks.                |
 | `showDescriptions`          | Include an optional description column (default `false`).                                                                             |
 | `showStars`                 | Include live Shields.io star badges (default `true`).                                                                                 |
-| `showLanguage`              | Include live Shields.io primary-language badges (default `false`, enabled in the profile configuration).                              |
+| `showLanguage`              | Include Shields.io primary-language name badges (default `false`, enabled in the profile configuration).                              |
 | `maxPRLinks`                | Integer from 0 to 100, default `0`. Positive values add a column of individual PR links, highest numbers first.                       |
 
 The profile configuration uses a 100-star minimum, with exceptions for
@@ -141,25 +141,26 @@ form a separate final tier,
 ordered by the selected sorting method within that tier. Remove `previewLimit` from any older custom config.
 
 [Shields.io star badges](https://shields.io/badges/git-hub-repo-stars) update
-independently of README commits and link to the repository's stargazers. Badge
+independently of README commits and link to the repository homepage. Badge
 values can lag due to Shields.io and GitHub image caching. They do not require
 any additional tokens or npm dependencies. If the badge service is unavailable,
 repository and PR links remain usable. Star counts from the GitHub API are still
 used during generation for ordering and filtering. The scheduled workflow still
 updates those, the list of repositories and the merged PR counts.
-[Shields.io top language badges](https://shields.io/badges/git-hub-top-language)
-use the same compact style. A repository with no detected primary language has
-an empty cell. The language field comes from the metadata already fetched by
-the CLI, so this adds no API requests during generation. The badge describes the
-repository, not necessarily the language of the contributed PRs. Like stars,
-language badges are subject to image caching.
+[Shields.io static badges](https://shields.io/docs/static-badges) display the
+primary language name rather than its percentage of repository code. A repository
+with no detected primary language has an empty cell. The language field comes
+from metadata already fetched by the CLI, so this adds no API requests during
+generation. Language names refresh on generation, while star badges update
+independently. The language badge describes the repository, not necessarily the
+language of the contributed PRs.
 
 ```markdown
 **1 repository** &middot; **2 merged PRs**
 
-| Repository                                        |                                                                         Merged PRs |                                                                                                                                                                       Stars |
-| :------------------------------------------------ | ---------------------------------------------------------------------------------: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-| [owner/project](https://github.com/owner/project) | [2](https://github.com/owner/project/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | [![Stars for owner/project](https://img.shields.io/github/stars/owner/project?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/owner/project/stargazers) |
+| Repository                                        |                                                                         Merged PRs |                                                                                                                                                            Stars |
+| :------------------------------------------------ | ---------------------------------------------------------------------------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [owner/project](https://github.com/owner/project) | [2](https://github.com/owner/project/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | [![Stars for owner/project](https://img.shields.io/github/stars/owner/project?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/owner/project) |
 ```
 
 The CLI accepts alternative file paths:

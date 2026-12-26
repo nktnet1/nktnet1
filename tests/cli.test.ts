@@ -133,8 +133,10 @@ describe("CLI", () => {
     const result = await readFile(readmePath, "utf8");
     expect(result).toContain("Language");
     expect(result).toContain(
-      "https://img.shields.io/github/languages/top/other/example?style=flat-square&label=",
+      "https://img.shields.io/static/v1?label=&message=TypeScript&color=007ec6&style=flat-square",
     );
+    expect(result).not.toContain("/stargazers");
+    expect(result).not.toContain("/languages/top/");
     expect(logs(io)).toContain("lang: TypeScript");
     expect(fetcher).toHaveBeenCalledTimes(2);
   });

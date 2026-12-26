@@ -283,8 +283,8 @@ describe("render", () => {
         "",
         "| Repository | Merged PRs | Stars |",
         "| :--- | ---: | ---: |",
-        "| [other/a&#95;b](https://github.com/other/a_b) | [2](https://github.com/other/a_b/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | [![Stars for other/a&#95;b](https://img.shields.io/github/stars/other/a_b?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/other/a_b/stargazers) |",
-        "| [other/repo](https://github.com/other/repo) | [1](https://github.com/other/repo/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | [![Stars for other/repo](https://img.shields.io/github/stars/other/repo?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/other/repo/stargazers) |",
+        "| [other/a&#95;b](https://github.com/other/a_b) | [2](https://github.com/other/a_b/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | [![Stars for other/a&#95;b](https://img.shields.io/github/stars/other/a_b?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/other/a_b) |",
+        "| [other/repo](https://github.com/other/repo) | [1](https://github.com/other/repo/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | [![Stars for other/repo](https://img.shields.io/github/stars/other/repo?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/other/repo) |",
       ].join("\n"),
     );
   });
@@ -309,12 +309,10 @@ describe("render", () => {
     expect(result).not.toContain("<!-- contributions:end -->");
     expect(result).not.toContain("[link]");
     expect(result.split("\n")).toHaveLength(6);
-    expect(result).toContain(
-      "(https://github.com/other/no-desc/stargazers) |  | [#1]",
-    );
+    expect(result).toContain("(https://github.com/other/no-desc) |  | [#1]");
   });
 
-  it("renders optional live primary-language badges without a badge for missing languages", () => {
+  it("renders primary-language names, encodes special characters and omits missing languages", () => {
     const items = [
       {
         repository: repository("other/a_b", 100, { language: "C++" }),
@@ -328,12 +326,15 @@ describe("render", () => {
     );
     expect(result).toContain("| Repository | Merged PRs | Language |");
     expect(result).toContain(
-      "![Primary language for other/a&#95;b](https://img.shields.io/github/languages/top/other/a_b?style=flat-square&label=)",
+      "![C++](https://img.shields.io/static/v1?label=&message=C%2B%2B&color=007ec6&style=flat-square)",
     );
-    expect(result).not.toContain("/languages/top/other/no-code");
+    expect(
+      result.match(/https:\/\/img\.shields\.io\/static\/v1/g),
+    ).toHaveLength(1);
+    expect(result).not.toContain("/languages/top/");
     expect(result).toContain("author%3Anktnet1) |  |");
     expect(render(config({ showLanguage: false }), items)).not.toContain(
-      "/languages/top/",
+      "/static/v1",
     );
     expect(
       render(config({ showLanguage: true, showStars: false }), [
@@ -343,7 +344,27 @@ describe("render", () => {
         },
         items[1],
       ]),
-    ).toBe(result);
+    ).toBe(
+      result
+        .replace("![C++]", "![Rust]")
+        .replace("message=C%2B%2B", "message=Rust"),
+    );
+  });
+
+  it.each([
+    ["C#", "C%23"],
+    ["Objective-C", "Objective-C"],
+    ["Jupyter Notebook", "Jupyter+Notebook"],
+    ["F# (test) | [x]", "F%23+%28test%29+%7C+%5Bx%5D"],
+  ])("encodes a primary language safely: %s", (language, encoded) => {
+    const result = render(config({ showLanguage: true, showStars: false }), [
+      { repository: repository("other/repo", 100, { language }), numbers: [1] },
+    ]);
+    expect(result).toContain(
+      `https://img.shields.io/static/v1?label=&message=${encoded}&color=007ec6&style=flat-square`,
+    );
+    expect(result.split("\n")).toHaveLength(5);
+    expect(result.split("\n")[4].split("|")).toHaveLength(5);
   });
 
   it("does not change Markdown when only a repository's star count changes", () => {
