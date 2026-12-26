@@ -137,6 +137,56 @@ describe("Static contribution site", () => {
     await expect.element(status).toBeEmptyDOMElement();
     await expect.poll(names).toEqual(["owner/beta"]);
   });
+  it.each([390, 1024])(
+    "aligns filter control heights and spaces the unfiltered table at %ipx",
+    async (width) => {
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(width, 600);
+      try {
+        await render(
+          <NuqsTestingAdapter hasMemory>
+            <App profile={profile} />
+          </NuqsTestingAdapter>,
+        );
+        const search = page.getByRole("searchbox");
+        const languages = page.getByRole("button", { name: "Languages" });
+        const status = page.getByRole("status");
+        const section = page.getByRole("region", {
+          name: "External open source contributions table",
+        });
+        const bottomOfControls = () =>
+          Math.max(
+            search.element().getBoundingClientRect().bottom,
+            languages.element().getBoundingClientRect().bottom,
+          );
+        const tableGap = () =>
+          section.element().getBoundingClientRect().top - bottomOfControls();
+        const rem = Number.parseFloat(
+          getComputedStyle(document.documentElement).fontSize,
+        );
+        expect(search.element().getBoundingClientRect().height).toBeCloseTo(
+          2.25 * rem,
+        );
+        expect(languages.element().getBoundingClientRect().height).toBeCloseTo(
+          search.element().getBoundingClientRect().height,
+        );
+        await expect.element(status).toBeEmptyDOMElement();
+        expect(tableGap()).toBeCloseTo(1.5 * rem);
+        await search.fill("beta");
+        await expect.element(status).toHaveTextContent("1 of 4 repositories");
+        const statusBounds = status.element().getBoundingClientRect();
+        expect(statusBounds.top - bottomOfControls()).toBeCloseTo(0.75 * rem);
+        expect(
+          section.element().getBoundingClientRect().top - statusBounds.bottom,
+        ).toBeCloseTo(0.75 * rem);
+        await search.fill("");
+        await expect.element(status).toBeEmptyDOMElement();
+        expect(tableGap()).toBeCloseTo(1.5 * rem);
+      } finally {
+        await page.viewport(innerWidth, innerHeight);
+      }
+    },
+  );
   it("cycles each column through ascending, descending and default order", async () => {
     await render(
       <NuqsTestingAdapter hasMemory>

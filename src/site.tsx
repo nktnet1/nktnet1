@@ -363,7 +363,7 @@ export const App = ({ profile }: { profile: Profile }) => {
             type="search"
             aria-label="Search"
             className="pl-9"
-            placeholder="e.g. authentication"
+            placeholder="e.g. auth"
             value={query}
             onChange={(event) => {
               void setQuery(event.currentTarget.value);
@@ -450,7 +450,10 @@ export const App = ({ profile }: { profile: Profile }) => {
           ))}
         </fieldset>
       )}
-      <output className="my-3 block text-sm text-muted" aria-live="polite">
+      <output
+        className="my-3 block text-sm text-muted empty:my-6"
+        aria-live="polite"
+      >
         {isFiltering &&
           `${count.format(rows.length)} of ${count.format(repositoryCount)} ${repositoryLabel}`}
       </output>
