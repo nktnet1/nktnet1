@@ -1,0 +1,35 @@
+.contribution-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.contribution-controls label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+
+.contribution-controls input,
+.contribution-controls select {
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #8c959f;
+  border-radius: 6px;
+  padding: 0.375rem 0.625rem;
+  max-width: 100%;
+}
+
+.contribution-controls output {
+  font-size: 0.875rem;
+}
+
+.contribution-table tr[hidden] {
+  display: none;
+}

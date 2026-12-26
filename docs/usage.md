@@ -75,6 +75,10 @@ APIs and `util.styleText`, with Commander and Valibot.
    without including progress messages. With `--write`, the installed Biome
    formatter processes the generated README before it is written atomically.
    Preview mode does not format or edit the README, but it can populate the local cache.
+   Empty results can be previewed, but a write is rejected by default to protect
+   an existing contribution table. Check the token, filters and search results
+   and try `--refresh` before deliberately allowing an empty list with
+   `pnpm contributions generate --write --allow-empty`.
 
    Commit and push the files to your profile repository.
 
@@ -234,8 +238,14 @@ checks npm dependencies and GitHub Actions weekly.
 
 The `Deploy GitHub Pages` workflow also publishes the generated profile README
 as a standalone website using GitHub Pages and the Primer Jekyll theme. It builds
-from a temporary source directory containing only the README and site configuration,
-not the repository contents. It does not regenerate or commit the README.
+from a temporary source directory containing only the README, site configuration
+and small browser assets, not the repository contents. It does not regenerate or
+commit the README. The Pages site adds a search field for repository names and
+primary languages, a visible-result count and sorting by repository, merged PR
+count or primary language. The default order preserves the generated ranking.
+Sorting and filtering are local browser operations. Star badges stay dynamic and
+are not sortable without requesting extra data. Without JavaScript the full
+original table remains visible.
 
 To enable deployment, open the repository's [Pages settings](https://github.com/nktnet1/nktnet1/settings/pages)
 and choose **GitHub Actions** as the build and deployment source. Run the Pages
@@ -243,11 +253,13 @@ workflow manually once if needed. The default project site URL for this reposito
 is `https://nktnet1.github.io/nktnet1/`, independent of the profile README at
 `https://github.com/nktnet1`.
 
-The site redeploys when the README or Pages workflow changes on `main`, after
-successful contribution-update workflows, and on manual dispatch from `main`.
-The completion trigger covers automated README commits made with `GITHUB_TOKEN`,
-which do not trigger a separate push workflow. Deployment uses the built-in token
-and does not require another secret or a `gh-pages` branch.
+The site redeploys when the README, Pages workflow or browser assets change on
+`main`, and on manual dispatch from `main`. A contribution-update workflow calls
+the same deployment workflow only after it successfully commits and pushes a
+changed README. Unchanged refreshes skip deployment. This explicit workflow call
+covers automated README commits made with `GITHUB_TOKEN`, which do not trigger
+a separate push workflow. Deployment uses the built-in token and does not
+require another secret or a `gh-pages` branch.
 
 ## Development
 
@@ -281,14 +293,20 @@ tokens or live GitHub access.
   search page and one metadata request per distinct, non-excluded repository name.
   Requests are deliberately sequential, following [GitHub's REST API best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#avoid-concurrent-requests)
   to reduce secondary rate-limit risk. Local configuration and README reads run
-  concurrently. Each HTTP request has a 30-second timeout.
+  concurrently. Each HTTP request has a 30-second timeout. Transient network and
+  server failures and rate limits are retried up to twice. Retry waits use
+  exponential backoff, honour `Retry-After` and the primary rate-limit reset,
+  and are reported in the progress log. Secondary rate limits without a retry
+  header wait at least one minute. A requested wait longer than two minutes, an
+  unknown primary quota reset or a non-transient error stops generation.
 - GitHub Search has a 1,000-result limit;
   if exceeded, the generator fails rather than silently truncating the list.
   Date-partitioned searches could be added if you reach that limit.
 - Rejects invalid configuration, missing or duplicated markers, malformed API
   data, incomplete search results, and HTTP errors. On these failures it leaves
-  the previous README untouched. A successful empty search produces a short
-  empty-state message, so review first-time results for token visibility issues.
+  the previous README untouched. An empty result produces a short empty-state
+  preview but cannot overwrite the README unless `--allow-empty` is supplied.
+  This also protects against filters accidentally excluding all repositories.
 - A dry run is the default and writes are explicit. Biome formats the entire
   generated Markdown document before it is written, preserving the existing
   marker line-ending style (LF or CRLF). Formatting can adjust whitespace outside
@@ -298,3 +316,7 @@ tokens or live GitHub access.
 - The generator does not send your README or config to GitHub; it only sends
   the search and repository requests required to retrieve public contribution
   information. It does not use a third-party service or GitHub API SDK.
+
+## Licence
+
+The generator is available under the [MIT licence](../LICENSE).

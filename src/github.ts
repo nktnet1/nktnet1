@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import * as v from "valibot";
 import {
   LoginSchema,
@@ -10,6 +11,59 @@ import {
 const api = "https://api.github.com";
 const pageSize = 100;
 const searchLimit = 1000;
+const maxAttempts = 3;
+const maxRetryDelay = 120_000;
+
+const secondsHeader = (value: string | null) => {
+  const parsed = v.safeParse(
+    v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number), v.safeInteger()),
+    value,
+  );
+  return parsed.success ? parsed.output : undefined;
+};
+
+const retryAfter = (value: string | null) => {
+  const seconds = secondsHeader(value);
+  if (seconds !== undefined) {
+    return seconds * 1000;
+  }
+  if (value === null) {
+    return undefined;
+  }
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : undefined;
+};
+
+const responseDelay = async (response: Response, attempt: number) => {
+  // Consume the failed response before issuing another request.
+  const body = await response.text().catch(() => "");
+  const after = retryAfter(response.headers.get("retry-after"));
+  if (response.status === 403 || response.status === 429) {
+    const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
+    const reset = secondsHeader(response.headers.get("x-ratelimit-reset"));
+    if (exhausted) {
+      // Do not guess when the primary quota resets.
+      return reset === undefined
+        ? undefined
+        : Math.max(after ?? 0, reset * 1000 - Date.now() + 1000);
+    }
+    if (
+      response.status === 429 ||
+      after !== undefined ||
+      /secondary rate limit/i.test(body)
+    ) {
+      return after ?? 60_000 * 2 ** (attempt - 1);
+    }
+  }
+  if ([500, 502, 503, 504].includes(response.status)) {
+    return Math.max(after ?? 0, 1000 * 2 ** (attempt - 1));
+  }
+  return undefined;
+};
+
+const isTransient = (error: unknown) =>
+  error instanceof TypeError ||
+  (error instanceof DOMException && error.name === "TimeoutError");
 
 export const createClient = (
   fetcher: typeof fetch,
@@ -21,6 +75,8 @@ export const createClient = (
     total: number,
     elapsedMs: number,
   ) => void,
+  onRetry?: (attempt: number, delayMs: number, reason: string) => void,
+  wait: (delayMs: number) => Promise<unknown> = sleep,
 ) => {
   const get = async (path: string) => {
     const headers = new Headers({
@@ -30,17 +86,39 @@ export const createClient = (
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
-    const response = await fetcher(`${api}${path}`, {
-      headers,
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!response.ok) {
-      throw new Error(
-        `GitHub API returned HTTP ${response.status} for ${path.split("?")[0]}. Check token access and rate limits.`,
-      );
+    for (let attempt = 1; ; attempt += 1) {
+      let failure: unknown;
+      let delay: number | undefined;
+      let reason: string;
+      try {
+        const response = await fetcher(`${api}${path}`, {
+          headers,
+          signal: AbortSignal.timeout(30_000),
+        });
+        if (response.ok) {
+          const data: unknown = await response.json();
+          return data;
+        }
+        reason = `HTTP ${response.status}`;
+        failure = new Error(
+          `GitHub API returned ${reason} for ${path.split("?")[0]}. Check token access and rate limits.`,
+        );
+        delay = await responseDelay(response, attempt);
+      } catch (error) {
+        failure = error;
+        reason = "network or timeout failure";
+        delay = isTransient(error) ? 1000 * 2 ** (attempt - 1) : undefined;
+      }
+      if (
+        attempt >= maxAttempts ||
+        delay === undefined ||
+        delay > maxRetryDelay
+      ) {
+        throw failure;
+      }
+      onRetry?.(attempt + 1, delay, reason);
+      await wait(delay);
     }
-    const data: unknown = await response.json();
-    return data;
   };
 
   return {

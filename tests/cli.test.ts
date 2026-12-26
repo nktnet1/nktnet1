@@ -131,7 +131,7 @@ describe("CLI", () => {
     const fetcher = fetchFixture();
     expect(await run(args("generate", "--write"), {}, fetcher, io)).toBe(0);
     const result = await readFile(readmePath, "utf8");
-    expect(result).toContain("Language");
+    expect(result).toContain("Primary language");
     expect(result).toContain(
       "https://img.shields.io/static/v1?label=&message=TypeScript&color=3178c6&style=flat-square",
     );
@@ -455,7 +455,12 @@ describe("CLI", () => {
     const fetcher = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(response())
-      .mockResolvedValueOnce(new Response("rate limited", { status: 429 }));
+      .mockResolvedValueOnce(
+        new Response("rate limited", {
+          status: 429,
+          headers: { "Retry-After": "3600" },
+        }),
+      );
     expect(await run(args("generate", "--write"), {}, fetcher, io)).toBe(1);
     expect(logs(io)).toMatch(
       / {2}\[1\/1\] other\/example \(\d+\.\d{2}s\) \| Failed\n/,
@@ -464,6 +469,56 @@ describe("CLI", () => {
     expect(logs(io)).toContain("HTTP 429");
     expect(logs(io)).not.toContain("Rendering");
     expect(await readFile(readmePath, "utf8")).toBe(original);
+  });
+  it("previews empty results but requires explicit permission to replace the README", async () => {
+    const io = output();
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({ total_count: 0, incomplete_results: false, items: [] }),
+      );
+    expect(await run(args("generate"), {}, fetcher, io)).toBe(0);
+    expect(io.out.mock.calls.flat().join("")).toContain(
+      "No matching public merged pull requests",
+    );
+    const cached = vi.fn<typeof fetch>();
+    expect(await run(args("generate", "--write"), {}, cached, io)).toBe(1);
+    expect(logs(io)).toContain("README was not updated");
+    expect(await readFile(readmePath, "utf8")).toBe(original);
+    expect(
+      await run(args("generate", "--write", "--allow-empty"), {}, cached, io),
+    ).toBe(0);
+    expect(await readFile(readmePath, "utf8")).toContain(
+      "No matching public merged pull requests",
+    );
+    expect(cached).not.toHaveBeenCalled();
+  });
+  it("protects the README when filters remove every repository", async () => {
+    await writeFile(
+      configPath,
+      JSON.stringify({ username: "nktnet1", minimumStars: 100 }),
+    );
+    expect(
+      await run(args("generate", "--write"), {}, fetchFixture(), output()),
+    ).toBe(1);
+    expect(await readFile(readmePath, "utf8")).toBe(original);
+  });
+  it("reports retry progress and continues after a transient rate limit", async () => {
+    const io = output();
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response())
+      .mockResolvedValueOnce(
+        new Response("rate limited", {
+          status: 429,
+          headers: { "Retry-After": "0" },
+        }),
+      )
+      .mockResolvedValueOnce(metadata());
+    expect(await run(args("generate", "--write"), {}, fetcher, io)).toBe(0);
+    expect(logs(io)).toContain("Retry 2/3 in 0.00s (HTTP 429)");
+    expect(logs(io)).toContain("Included");
+    expect(await readFile(readmePath, "utf8")).toContain("other/example");
   });
   it("rejects invalid configuration and markers before requesting GitHub", async () => {
     const fetcher = vi.fn<typeof fetch>();

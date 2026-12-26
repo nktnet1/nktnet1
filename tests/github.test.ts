@@ -64,7 +64,14 @@ describe("GitHub REST client", () => {
         page([{ repository_url: "https://evil.example/repos/x/y", number: 1 }]),
       /Invalid/,
     ],
-    [() => new Response("rate limited", { status: 429 }), /HTTP 429/],
+    [
+      () =>
+        new Response("rate limited", {
+          status: 429,
+          headers: { "Retry-After": "3600" },
+        }),
+      /HTTP 429/,
+    ],
   ])(
     "rejects unsafe or incomplete search responses",
     async (response, error) => {
@@ -117,5 +124,178 @@ describe("GitHub REST client", () => {
       createClient(fetcher).repository("owner/.."),
     ).rejects.toThrow();
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("GitHub retries", () => {
+  const setup = (fetcher: ReturnType<typeof mockFetch>) => {
+    const wait = vi
+      .fn<(delayMs: number) => Promise<void>>()
+      .mockResolvedValue(undefined);
+    const retry = vi.fn();
+    return {
+      wait,
+      retry,
+      client: createClient(fetcher, undefined, undefined, retry, wait),
+    };
+  };
+  it("retries transient server and network errors with increasing delays", async () => {
+    const fetcher = mockFetch()
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
+      .mockResolvedValueOnce(page([item(1)]));
+    const { client, wait, retry } = setup(fetcher);
+    expect(await client.search("example")).toHaveLength(1);
+    expect(wait.mock.calls).toEqual([[1000], [2000]]);
+    expect(retry.mock.calls).toEqual([
+      [2, 1000, "network or timeout failure"],
+      [3, 2000, "HTTP 503"],
+    ]);
+  });
+  it("retries a request timeout", async () => {
+    const fetcher = mockFetch()
+      .mockRejectedValueOnce(new DOMException("timeout", "TimeoutError"))
+      .mockResolvedValueOnce(page([]));
+    const { client, wait } = setup(fetcher);
+    expect(await client.search("example")).toEqual([]);
+    expect(wait.mock.calls).toEqual([[1000]]);
+  });
+  it("does not retry unrelated exceptions or malformed JSON", async () => {
+    for (const error of [
+      new Error("bug"),
+      new DOMException("abort", "AbortError"),
+    ]) {
+      const { client, wait } = setup(mockFetch().mockRejectedValueOnce(error));
+      await expect(client.search("example")).rejects.toThrow(error.message);
+      expect(wait).not.toHaveBeenCalled();
+    }
+    const { client, wait } = setup(
+      mockFetch().mockResolvedValueOnce(new Response("invalid json")),
+    );
+    await expect(client.search("example")).rejects.toThrow();
+    expect(wait).not.toHaveBeenCalled();
+  });
+  it.each([500, 502, 503, 504])(
+    "honours Retry-After on HTTP %s",
+    async (status) => {
+      const fetcher = mockFetch()
+        .mockResolvedValueOnce(
+          new Response("error", { status, headers: { "Retry-After": "7" } }),
+        )
+        .mockResolvedValueOnce(page([]));
+      const { client, wait } = setup(fetcher);
+      await client.search("example");
+      expect(wait.mock.calls).toEqual([[7000]]);
+    },
+  );
+  it.each([403, 429])(
+    "honours Retry-After on rate limited HTTP %s",
+    async (status) => {
+      const { client, wait } = setup(
+        mockFetch()
+          .mockResolvedValueOnce(
+            new Response("rate limited", {
+              status,
+              headers: { "Retry-After": "9" },
+            }),
+          )
+          .mockResolvedValueOnce(page([])),
+      );
+      await client.search("example");
+      expect(wait.mock.calls).toEqual([[9000]]);
+    },
+  );
+  it("honours an HTTP-date Retry-After", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    try {
+      const { client, wait } = setup(
+        mockFetch()
+          .mockResolvedValueOnce(
+            new Response("rate limited", {
+              status: 429,
+              headers: {
+                "Retry-After": new Date(Date.now() + 5000).toUTCString(),
+              },
+            }),
+          )
+          .mockResolvedValueOnce(page([])),
+      );
+      await client.search("example");
+      expect(wait.mock.calls).toEqual([[5000]]);
+    } finally {
+      now.mockRestore();
+    }
+  });
+  it("backs off for a secondary rate limit without valid Retry-After", async () => {
+    const fetcher = mockFetch().mockImplementation(
+      async () =>
+        new Response("secondary rate limit", {
+          status: 403,
+          headers: { "Retry-After": "invalid" },
+        }),
+    );
+    const { client, wait, retry } = setup(fetcher);
+    await expect(client.search("example")).rejects.toThrow(/HTTP 403/);
+    expect(wait.mock.calls).toEqual([[60_000], [120_000]]);
+    expect(retry).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+  it("waits for primary quota reset, taking the later Retry-After into account", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    try {
+      for (const [after, delay] of [
+        [undefined, 6000],
+        ["9", 9000],
+      ] as const) {
+        const headers = new Headers({
+          "X-RateLimit-Remaining": "0",
+          "X-RateLimit-Reset": String(Date.now() / 1000 + 5),
+        });
+        if (after !== undefined) {
+          headers.set("Retry-After", after);
+        }
+        const { client, wait } = setup(
+          mockFetch()
+            .mockResolvedValueOnce(
+              new Response("rate limited", { status: 403, headers }),
+            )
+            .mockResolvedValueOnce(page([])),
+        );
+        await client.search("example");
+        expect(wait.mock.calls).toEqual([[delay]]);
+      }
+    } finally {
+      now.mockRestore();
+    }
+  });
+  it("does not guess when the primary quota resets or retry before a long server delay", async () => {
+    for (const headers of [
+      { "X-RateLimit-Remaining": "0" },
+      { "Retry-After": "121" },
+    ]) {
+      const { client, wait } = setup(
+        mockFetch().mockResolvedValueOnce(
+          new Response("rate limited", {
+            status: 429,
+            headers: new Headers(
+              Object.entries(headers).filter(
+                (entry): entry is [string, string] => entry[1] !== undefined,
+              ),
+            ),
+          }),
+        ),
+      );
+      await expect(client.search("example")).rejects.toThrow(/HTTP 429/);
+      expect(wait).not.toHaveBeenCalled();
+    }
+  });
+  it("handles a failed error-body read without losing the HTTP status", async () => {
+    const response = new Response("forbidden", { status: 403 });
+    vi.spyOn(response, "text").mockRejectedValueOnce(
+      new Error("body unavailable"),
+    );
+    const { client, wait } = setup(mockFetch().mockResolvedValueOnce(response));
+    await expect(client.search("example")).rejects.toThrow(/HTTP 403/);
+    expect(wait).not.toHaveBeenCalled();
   });
 });

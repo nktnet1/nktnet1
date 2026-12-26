@@ -212,7 +212,7 @@ export const render = (config: Config, items: Contribution[]): string => {
     alignment.push("---:");
   }
   if (config.showLanguage) {
-    headings.push("Language");
+    headings.push("Primary language");
     alignment.push(":---");
   }
   if (config.showDescriptions) {

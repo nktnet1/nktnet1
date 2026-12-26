@@ -89,6 +89,11 @@ export const run = async (
       "Bypass the local cache and refresh its entries",
       false,
     )
+    .option(
+      "--allow-empty",
+      "Allow replacing the README with an empty contribution list",
+      false,
+    )
     .action(async (options: unknown) => {
       const started = performance.now();
       try {
@@ -108,6 +113,11 @@ export const run = async (
             step(
               position(page, pages),
               `${colour("cyan", `${count.format(fetched)}/${count.format(total)}`)} merged PRs fetched ${timing(elapsedMs)}\n`,
+            );
+          },
+          (attempt, delayMs, reason) => {
+            io.err(
+              `\n    ${colour("yellow", "Retry")} ${attempt}/3 in ${duration(delayMs)} (${reason})\n    `,
             );
           },
         );
@@ -208,6 +218,11 @@ export const run = async (
         );
         const markdown = render(config, items);
         if (parsed.write) {
+          if (items.length === 0 && !parsed.allowEmpty) {
+            throw new Error(
+              "No matching contributions. README was not updated. Check token access and filters, retry with --refresh, or use --allow-empty if intentional.",
+            );
+          }
           stage(
             "Formatting",
             `${stripVTControlCharacters(parsed.readme)} with Biome`,

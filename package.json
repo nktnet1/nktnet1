@@ -2,6 +2,7 @@
   "name": "github-contributions",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Generate a GitHub profile README from external merged pull requests",
   "engines": {

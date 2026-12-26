@@ -324,7 +324,7 @@ describe("render", () => {
       config({ showLanguage: true, showStars: false }),
       items,
     );
-    expect(result).toContain("| Repository | Merged PRs | Language |");
+    expect(result).toContain("| Repository | Merged PRs | Primary language |");
     expect(result).toContain(
       "![C++](https://img.shields.io/static/v1?label=&message=C%2B%2B&color=f34b7d&style=flat-square)",
     );

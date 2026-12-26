@@ -54,6 +54,7 @@ export const OptionsSchema = v.strictObject({
   readme: PathSchema,
   write: v.boolean(),
   refresh: v.optional(v.boolean(), false),
+  allowEmpty: v.optional(v.boolean(), false),
 });
 export const EnvSchema = v.object({
   GH_TOKEN: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty())),
