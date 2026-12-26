@@ -77,15 +77,18 @@ describe("Static contribution site", () => {
       .toBeVisible();
     await expect
       .element(
-        page.getByText(
-          "Merged pull requests to public repositories owned by others.",
-        ),
+        page.getByText("36 pull requests across 4 public repositories.", {
+          exact: true,
+        }),
       )
       .toBeVisible();
     await expect
+      .element(page.getByText(/merged pull requests/i))
+      .not.toBeInTheDocument();
+    await expect
       .element(page.getByRole("link", { name: "@example" }))
       .toHaveAttribute("href", "https://github.com/example");
-    await expect.element(page.getByText("4 of 4 repositories")).toBeVisible();
+    await expect.element(page.getByRole("status")).toBeEmptyDOMElement();
     expect(names()).toEqual([
       "owner/beta",
       "other/alpha",
@@ -110,6 +113,29 @@ describe("Static contribution site", () => {
       expect(link.getAttribute("target")).toBe("_blank");
       expect(link.getAttribute("rel")).toBe("noopener noreferrer");
     }
+  });
+  it("uses singular summary labels and shows the count even when a search matches every repository", async () => {
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App
+          profile={{
+            ...profile,
+            repositories: [{ ...profile.repositories[0], mergedPRs: 1 }],
+          }}
+        />
+      </NuqsTestingAdapter>,
+    );
+    await expect
+      .element(page.getByText("1 pull request across 1 public repository."))
+      .toBeVisible();
+    const status = page.getByRole("status");
+    await expect.element(status).toBeEmptyDOMElement();
+    const search = page.getByRole("searchbox");
+    await search.fill("beta");
+    await expect.element(status).toHaveTextContent("1 of 1 repository");
+    await search.fill("   ");
+    await expect.element(status).toBeEmptyDOMElement();
+    await expect.poll(names).toEqual(["owner/beta"]);
   });
   it("cycles each column through ascending, descending and default order", async () => {
     await render(
@@ -364,10 +390,14 @@ describe("Static contribution site", () => {
     await expect.element(page.getByText("0 of 4 repositories")).toBeVisible();
     await search.fill("gO");
     await expect.poll(names).toEqual(["other/alpha"]);
+    await expect
+      .element(page.getByRole("status"))
+      .toHaveTextContent("1 of 4 repositories");
     await search.fill("");
     await expect
       .poll(names)
       .toEqual(["owner/beta", "other/alpha", "owner/none", "owner/zeta"]);
+    await expect.element(page.getByRole("status")).toBeEmptyDOMElement();
   });
   it("combines multiple languages with search and allows removing or clearing them", async () => {
     await render(
@@ -391,6 +421,9 @@ describe("Static contribution site", () => {
     await typescript.click();
     await expect.element(typescript).toHaveAttribute("aria-checked", "true");
     await expect.poll(names).toEqual(["owner/beta", "owner/zeta"]);
+    await expect
+      .element(page.getByRole("status"))
+      .toHaveTextContent("2 of 4 repositories");
     await go.click();
     await expect
       .poll(names)
@@ -407,6 +440,11 @@ describe("Static contribution site", () => {
     await page.getByRole("menuitem", { name: "Clear filters" }).click();
     await expect.poll(names).toEqual(["other/alpha"]);
     await expect.element(languages).toHaveTextContent("All languages");
+    await expect
+      .element(page.getByRole("status"))
+      .toHaveTextContent("1 of 4 repositories");
+    await page.getByRole("searchbox").fill("");
+    await expect.element(page.getByRole("status")).toBeEmptyDOMElement();
   });
   it("restores query parameters and updates the URL when controls change", async () => {
     const original = window.location.href;
@@ -607,7 +645,12 @@ describe("Static contribution site", () => {
       await expect
         .element(page.getByText("No matching repositories."))
         .toBeVisible();
-      await expect.element(page.getByText("0 of 0 repositories")).toBeVisible();
+      await expect
+        .element(
+          page.getByText("0 pull requests across 0 public repositories."),
+        )
+        .toBeVisible();
+      await expect.element(page.getByRole("status")).toBeEmptyDOMElement();
     } finally {
       root.unmount();
       container.remove();

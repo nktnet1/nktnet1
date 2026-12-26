@@ -297,6 +297,9 @@ export const App = ({ profile }: { profile: Profile }) => {
     enableMultiSort: false,
   });
   const rows = table.getRowModel().rows;
+  const repositoryCount = profile.repositories.length;
+  const repositoryLabel = repositoryCount === 1 ? "repository" : "repositories";
+  const isFiltering = query.trim() !== "" || selectedLanguages.length > 0;
   const totalPRs = profile.repositories.reduce(
     (total, repo) => total + repo.mergedPRs,
     0,
@@ -317,15 +320,12 @@ export const App = ({ profile }: { profile: Profile }) => {
             External Open Source Contributions
           </h1>
           <p className="mt-2 text-sm text-muted">
-            Merged pull requests to public repositories owned by others.
-          </p>
-          <p className="mt-2 text-sm text-muted">
-            <strong className="text-ink">
-              {count.format(profile.repositories.length)}
-            </strong>{" "}
-            repositories <span aria-hidden="true">&middot;</span>{" "}
             <strong className="text-ink">{count.format(totalPRs)}</strong>{" "}
-            merged pull requests
+            {totalPRs === 1 ? "pull request" : "pull requests"} across{" "}
+            <strong className="text-ink">
+              {count.format(repositoryCount)}
+            </strong>{" "}
+            public {repositoryLabel}.
           </p>
         </div>
         <Menu>
@@ -451,8 +451,8 @@ export const App = ({ profile }: { profile: Profile }) => {
         </fieldset>
       )}
       <output className="my-3 block text-sm text-muted" aria-live="polite">
-        {count.format(rows.length)} of{" "}
-        {count.format(profile.repositories.length)} repositories
+        {isFiltering &&
+          `${count.format(rows.length)} of ${count.format(repositoryCount)} ${repositoryLabel}`}
       </output>
       <section
         className="overflow-x-auto rounded-lg border border-line bg-panel focus-visible:outline-2 focus-visible:outline-offset-2"
