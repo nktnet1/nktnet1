@@ -778,6 +778,13 @@ describe("Unified contribution table", () => {
         "other/issue-only",
         "other/discussion-only",
       ]);
+    await expect
+      .element(
+        page.getByText("Pull request counts reflect the ranked PR snapshot.", {
+          exact: false,
+        }),
+      )
+      .not.toBeInTheDocument();
     const activityRow = page
       .getByRole("row")
       .filter({ has: page.getByRole("link", { name: "other/issue-only" }) });

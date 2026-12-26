@@ -499,12 +499,6 @@ export const App = ({ profile }: { profile: Profile }) => {
           ))}
         </fieldset>
       )}
-      {hasActivity && !isDefaultTypes && (
-        <p className="mt-2 text-xs text-muted">
-          Pull request counts reflect the ranked PR snapshot. Stars and
-          languages are unavailable for repositories outside that snapshot.
-        </p>
-      )}
       <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="relative">
           <Search
