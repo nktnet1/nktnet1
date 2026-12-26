@@ -1,6 +1,6 @@
 <!-- Open source contributions are generated automatically. See docs/usage.md for configuration. -->
 
-## Open Source Contributions
+## External Open Source Contributions
 
 <!-- contributions:start -->
 **36 repositories** &middot; **145 merged PRs**
