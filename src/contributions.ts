@@ -205,14 +205,14 @@ export const render = (config: Config, items: Contribution[]): string => {
   if (items.length === 0) {
     return "*No matching public merged pull requests.*";
   }
-  const headings = ["Repository", "Merged PRs"];
+  const headings = ["Repository", "Pull Requests"];
   const alignment = [":---", "---:"];
   if (config.showStars) {
     headings.push("Stars");
     alignment.push("---:");
   }
   if (config.showLanguage) {
-    headings.push("Primary language");
+    headings.push("Language");
     alignment.push(":---");
   }
   if (config.showDescriptions) {
@@ -220,7 +220,7 @@ export const render = (config: Config, items: Contribution[]): string => {
     alignment.push(":---");
   }
   if (config.maxPRLinks > 0) {
-    headings.push("Pull requests");
+    headings.push("PR links");
     alignment.push(":---");
   }
   const row = (cells: string[]) => `| ${cells.join(" | ")} |`;
@@ -264,6 +264,6 @@ export const render = (config: Config, items: Contribution[]): string => {
     (total, item) => total + item.numbers.length,
     0,
   );
-  const summary = `**${formatCount.format(items.length)} ${items.length === 1 ? "repository" : "repositories"}** &middot; **${formatCount.format(totalPRs)} merged ${totalPRs === 1 ? "PR" : "PRs"}**`;
+  const summary = `**${formatCount.format(items.length)} external ${items.length === 1 ? "repository" : "repositories"}** &middot; **${formatCount.format(totalPRs)} merged ${totalPRs === 1 ? "PR" : "PRs"}**`;
   return [summary, table].join("\n\n");
 };

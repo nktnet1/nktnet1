@@ -69,7 +69,18 @@ describe("Static contribution site", () => {
       </NuqsTestingAdapter>,
     );
     await expect
-      .element(page.getByRole("heading", { name: "Open Source Contributions" }))
+      .element(
+        page.getByRole("heading", {
+          name: "External Open Source Contributions",
+        }),
+      )
+      .toBeVisible();
+    await expect
+      .element(
+        page.getByText(
+          "Merged pull requests to public repositories owned by others.",
+        ),
+      )
       .toBeVisible();
     await expect
       .element(page.getByRole("link", { name: "@example" }))
@@ -91,7 +102,7 @@ describe("Static contribution site", () => {
       .element(page.getByRole("img", { name: "1,000 stars at last refresh" }))
       .toHaveAttribute("loading", "lazy");
     await expect
-      .element(page.getByRole("columnheader", { name: "Primary language" }))
+      .element(page.getByRole("columnheader", { name: "Language" }))
       .toBeVisible();
     const links = Array.from(document.querySelectorAll("main a"));
     expect(links).toHaveLength(13);
@@ -114,7 +125,7 @@ describe("Static contribution site", () => {
         desc: ["other/alpha", "owner/beta", "owner/zeta", "owner/none"],
       },
       {
-        name: "Merged PRs",
+        name: "Pull Requests",
         asc: ["other/alpha", "owner/zeta", "owner/none", "owner/beta"],
         desc: ["owner/beta", "owner/none", "other/alpha", "owner/zeta"],
       },
@@ -124,7 +135,7 @@ describe("Static contribution site", () => {
         desc: ["owner/zeta", "owner/none", "owner/beta", "other/alpha"],
       },
       {
-        name: "Primary language",
+        name: "Language",
         asc: ["owner/none", "other/alpha", "owner/beta", "owner/zeta"],
         desc: ["owner/beta", "owner/zeta", "other/alpha", "owner/none"],
       },
@@ -233,6 +244,74 @@ describe("Static contribution site", () => {
     await alpha.click();
     await expect.element(alphaDescription).not.toBeVisible();
   });
+  it.each([390, 1024])(
+    "keeps column widths and positions stable when toggling details at %ipx",
+    async (width) => {
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(width, 600);
+      try {
+        const description =
+          "Authentication and authorisation for services. ".repeat(20);
+        const topic = "long-repository-topic-".repeat(20);
+        await render(
+          <NuqsTestingAdapter hasMemory>
+            <App
+              profile={{
+                ...profile,
+                repositories: [
+                  { ...profile.repositories[0], description, topics: [topic] },
+                  { ...profile.repositories[1], license: "Apache-2.0" },
+                ],
+              }}
+            />
+          </NuqsTestingAdapter>,
+        );
+        // Use fixed local badge images so remote image loading cannot affect layout.
+        for (const image of document.querySelectorAll<HTMLImageElement>(
+          "tbody img",
+        )) {
+          image.src =
+            "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='20'/%3E";
+          await image.decode();
+        }
+        const columnBounds = () =>
+          Array.from(document.querySelectorAll("thead th"), (header) => {
+            const { left, width } = header.getBoundingClientRect();
+            return { left, width };
+          });
+        const section = page.getByRole("region", {
+          name: "External open source contributions table",
+        });
+        const scrollWidth = section.element().scrollWidth;
+        const collapsed = columnBounds();
+        expect(collapsed).toHaveLength(4);
+        const beta = page.getByRole("button", {
+          name: "Description for owner/beta",
+        });
+        const alpha = page.getByRole("button", {
+          name: "Description for other/alpha",
+        });
+        const details = page.getByText(topic, { exact: true });
+        await beta.click();
+        await expect.element(details).toBeVisible();
+        expect(columnBounds()).toEqual(collapsed);
+        expect(section.element().scrollWidth).toBe(scrollWidth);
+        await alpha.click();
+        await expect.element(page.getByText("Apache-2.0")).toBeVisible();
+        expect(columnBounds()).toEqual(collapsed);
+        expect(section.element().scrollWidth).toBe(scrollWidth);
+        await beta.click();
+        await expect.element(details).not.toBeVisible();
+        expect(columnBounds()).toEqual(collapsed);
+        await alpha.click();
+        await expect.element(page.getByText("Apache-2.0")).not.toBeVisible();
+        expect(columnBounds()).toEqual(collapsed);
+        expect(section.element().scrollWidth).toBe(scrollWidth);
+      } finally {
+        await page.viewport(innerWidth, innerHeight);
+      }
+    },
+  );
   it("searches descriptions, languages and names with typo tolerance", async () => {
     await render(
       <NuqsTestingAdapter hasMemory>
@@ -242,7 +321,7 @@ describe("Static contribution site", () => {
     const search = page.getByRole("searchbox");
     await expect
       .element(search)
-      .toHaveAttribute("placeholder", "e.g. PDF converter");
+      .toHaveAttribute("placeholder", "e.g. authentication");
     await search.fill("  OWNER  ");
     await expect
       .poll(() => [...names()].sort())

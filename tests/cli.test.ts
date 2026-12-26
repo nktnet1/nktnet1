@@ -151,7 +151,7 @@ describe("CLI", () => {
     const fetcher = fetchFixture();
     expect(await run(args("generate", "--write"), {}, fetcher, io)).toBe(0);
     const result = await readFile(readmePath, "utf8");
-    expect(result).toContain("Primary language");
+    expect(result).toContain("Language");
     expect(result).toContain(
       "https://img.shields.io/static/v1?label=&message=TypeScript&color=3178c6&style=flat-square",
     );
@@ -372,7 +372,7 @@ describe("CLI", () => {
     expect(logs(io)).toContain("Preview ready");
     expect(logs(io)).not.toContain("meets thresholds");
     expect(io.out).toHaveBeenCalledTimes(1);
-    expect(io.out.mock.calls[0][0]).toMatch(/^\*\*2 repositories\*\*/);
+    expect(io.out.mock.calls[0][0]).toMatch(/^\*\*2 external repositories\*\*/);
     expect(logs(io)).not.toContain("Formatting");
     expect(await readFile(readmePath, "utf8")).toBe(original);
   });
@@ -506,7 +506,9 @@ describe("CLI", () => {
     );
     expect(log).toMatch(/other\/private .* \| Excluded \(not public\)/);
     expect(log).toContain("Rendering 1 matching repositories, 2 merged PRs");
-    expect(io.out.mock.calls.flat().join("")).toContain("**1 repository**");
+    expect(io.out.mock.calls.flat().join("")).toContain(
+      "**1 external repository**",
+    );
     expect(await readFile(readmePath, "utf8")).toBe(original);
   });
   it("does not write if the formatter fails", async () => {

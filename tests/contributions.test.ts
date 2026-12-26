@@ -280,9 +280,9 @@ describe("render", () => {
     ]);
     expect(result).toBe(
       [
-        "**2 repositories** &middot; **3 merged PRs**",
+        "**2 external repositories** &middot; **3 merged PRs**",
         "",
-        "| Repository | Merged PRs | Stars |",
+        "| Repository | Pull Requests | Stars |",
         "| :--- | ---: | ---: |",
         "| [other/a&#95;b](https://github.com/other/a_b) | [2](https://github.com/other/a_b/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | [![Stars for other/a&#95;b](https://img.shields.io/github/stars/other/a_b?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/other/a_b) |",
         "| [other/repo](https://github.com/other/repo) | [1](https://github.com/other/repo/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | [![Stars for other/repo](https://img.shields.io/github/stars/other/repo?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/other/repo) |",
@@ -302,7 +302,7 @@ describe("render", () => {
       { repository: repository("other/no-desc"), numbers: [1] },
     ]);
     expect(result.split("\n")[2]).toBe(
-      "| Repository | Merged PRs | Stars | Description | Pull requests |",
+      "| Repository | Pull Requests | Stars | Description | PR links |",
     );
     expect(result).toContain("Useful &#124; &#91;link&#93;");
     expect(result).toContain("[#3](https://github.com/other/repo/pull/3)");
@@ -325,7 +325,7 @@ describe("render", () => {
       config({ showLanguage: true, showStars: false }),
       items,
     );
-    expect(result).toContain("| Repository | Merged PRs | Primary language |");
+    expect(result).toContain("| Repository | Pull Requests | Language |");
     expect(result).toContain(
       "![C++](https://img.shields.io/static/v1?label=&message=C%2B%2B&color=f34b7d&style=flat-square)",
     );
@@ -414,8 +414,10 @@ describe("render", () => {
     }));
     const result = render(config({ showStars: false }), items);
     expect(result.split("\n")).toHaveLength(37);
-    expect(result).toContain("**33 repositories** &middot; **33 merged PRs**");
-    expect(result.match(/\| Repository \| Merged PRs \|/g)).toHaveLength(1);
+    expect(result).toContain(
+      "**33 external repositories** &middot; **33 merged PRs**",
+    );
+    expect(result.match(/\| Repository \| Pull Requests \|/g)).toHaveLength(1);
     for (const { repository } of items) {
       expect(result).toContain(
         `[${repository.full_name}](https://github.com/${repository.full_name})`,
@@ -430,9 +432,9 @@ describe("render", () => {
     ]);
     expect(result).toBe(
       [
-        "**1 repository** &middot; **1 merged PR**",
+        "**1 external repository** &middot; **1 merged PR**",
         "",
-        "| Repository | Merged PRs |",
+        "| Repository | Pull Requests |",
         "| :--- | ---: |",
         "| [other/repo](https://github.com/other/repo) | [1](https://github.com/other/repo/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) |",
       ].join("\n"),

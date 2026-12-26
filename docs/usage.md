@@ -16,7 +16,7 @@ APIs and `util.styleText`, with Commander and Valibot.
    ```markdown
    <!-- Open source contributions are generated automatically. See docs/usage.md for configuration. -->
 
-   ## Open Source Contributions
+   ## External Open Source Contributions
 
    <!-- contributions:start -->
    *Not generated yet.*
@@ -176,9 +176,9 @@ Language names refresh on generation, while star badges update independently. Th
 language of the contributed PRs.
 
 ```markdown
-**1 repository** &middot; **2 merged PRs**
+**1 external repository** &middot; **2 merged PRs**
 
-| Repository                                        |                                                                         Merged PRs |                                                                                                                                                            Stars |
+| Repository                                        |                                                                      Pull Requests |                                                                                                                                                            Stars |
 | :------------------------------------------------ | ---------------------------------------------------------------------------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------: |
 | [owner/project](https://github.com/owner/project) | [2](https://github.com/owner/project/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | [![Stars for owner/project](https://img.shields.io/github/stars/owner/project?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/owner/project) |
 ```
@@ -267,11 +267,17 @@ TanStack Table and Tailwind CSS. It consumes the validated
 Only the built `dist/` directory is deployed. No Jekyll, Ruby, server, runtime
 GitHub token or browser-side GitHub API requests are needed.
 
+The site labels the list as external open source contributions and explains that
+only public repositories owned by others are included. The generated README
+summary also identifies the repositories as external. The README heading is
+outside the generation markers; to use the same heading as the site, change it
+manually to `## External Open Source Contributions`.
+
 The site indexes repository names, public descriptions, GitHub topics, primary
 languages and licences with ZBSearch. Prefix matching and relevance ranking are
 used first. When no matches are found, four- or five-character queries allow one
 edit and longer queries allow two. Shorter queries do not use fuzzy matching.
-The search placeholder gives an example (`e.g. PDF converter`). Descriptions
+The search placeholder gives an example (`e.g. authentication`). Descriptions
 are already returned by repository metadata requests and are copied into the
 validated public snapshot without extra API requests. Licence, project website,
 fork count, last push date and archived status are also included when available.
@@ -280,8 +286,9 @@ last push date refers to the repository, not the contributor. Descriptions stay 
 the default README display. On Pages, click the down chevron after a repository
 name to read its full description and metadata inline beneath the row. Click again
 to collapse it. The chevron points up while the details are expanded. Multiple
-rows can be expanded independently, and their state stays with each repository
-when sorting or filtering. The chevron works with touch and keyboard navigation.
+rows can be expanded independently without shifting the table columns, and
+their state stays with each repository when sorting or filtering. The chevron
+works with touch and keyboard navigation.
 All site links open in a new tab, and repository links also provide a native
 hover preview. GitHub topics are displayed as compact
 chips. Repositories without descriptions, topics or displayable metadata have

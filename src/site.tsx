@@ -96,7 +96,7 @@ const columnsFor = (username: string) =>
       ),
     }),
     helper.accessor("mergedPRs", {
-      header: "Merged PRs",
+      header: "Pull Requests",
       cell: ({ getValue, row }) => (
         <a
           className={link}
@@ -128,7 +128,7 @@ const columnsFor = (username: string) =>
       ),
     }),
     helper.accessor("language", {
-      header: "Primary language",
+      header: "Language",
       sortFn: "text",
       cell: ({ getValue }) => {
         const language = getValue();
@@ -159,7 +159,7 @@ const hasDetails = (repo: Repository) =>
   Boolean(repo.description || repo.topics.length > 0 || hasMetadata(repo));
 
 const RepositoryDetails = ({ repo }: { repo: Repository }) => (
-  <div className="space-y-3">
+  <div className="space-y-3 contain-inline-size">
     {repo.description && (
       <p className="max-w-3xl text-sm leading-relaxed text-muted wrap-anywhere">
         {repo.description}
@@ -183,7 +183,7 @@ const RepositoryDetails = ({ repo }: { repo: Repository }) => (
     {hasMetadata(repo) && (
       <dl
         aria-label="Repository metadata"
-        className="flex flex-wrap gap-x-5 gap-y-2 text-xs leading-relaxed text-muted"
+        className="flex flex-wrap gap-x-5 gap-y-2 text-xs leading-relaxed text-muted wrap-anywhere"
       >
         {repo.license && (
           <div className="flex items-baseline gap-1">
@@ -314,15 +314,18 @@ export const App = ({ profile }: { profile: Profile }) => {
             @{profile.username}
           </a>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-            Open Source Contributions
+            External Open Source Contributions
           </h1>
+          <p className="mt-2 text-sm text-muted">
+            Merged pull requests to public repositories owned by others.
+          </p>
           <p className="mt-2 text-sm text-muted">
             <strong className="text-ink">
               {count.format(profile.repositories.length)}
             </strong>{" "}
             repositories <span aria-hidden="true">&middot;</span>{" "}
             <strong className="text-ink">{count.format(totalPRs)}</strong>{" "}
-            merged PRs
+            merged pull requests
           </p>
         </div>
         <Menu>
@@ -360,7 +363,7 @@ export const App = ({ profile }: { profile: Profile }) => {
             type="search"
             aria-label="Search"
             className="pl-9"
-            placeholder="e.g. PDF converter"
+            placeholder="e.g. authentication"
             value={query}
             onChange={(event) => {
               void setQuery(event.currentTarget.value);
@@ -455,7 +458,7 @@ export const App = ({ profile }: { profile: Profile }) => {
         className="overflow-x-auto rounded-lg border border-line bg-panel focus-visible:outline-2 focus-visible:outline-offset-2"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard access to scrollable table.
         tabIndex={0}
-        aria-label="Open source contributions table"
+        aria-label="External open source contributions table"
       >
         <table className="w-full border-collapse text-left text-sm">
           <thead className="bg-subtle text-muted">
