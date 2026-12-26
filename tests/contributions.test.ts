@@ -589,6 +589,7 @@ describe("render", () => {
   it("appends separate collapsed issue and discussion tables with linked counts without changing PR tiers", () => {
     const settings = config({
       trackActivity: true,
+      showStars: false,
       secondaryRepositories: ["other/docs"],
     });
     const items = [
@@ -596,14 +597,24 @@ describe("render", () => {
       { repository: repository("other/docs"), numbers: [3] },
     ];
     const activity = [
-      { name: "other/repo", issues: [4, 5], discussions: [] },
-      { name: "other/activity_only", issues: [], discussions: [6] },
+      {
+        name: "other/repo",
+        issues: [4, 5],
+        discussions: [],
+        repository: items[0].repository,
+      },
+      {
+        name: "other/activity_only",
+        issues: [],
+        discussions: [6],
+        repository: repository("other/activity_only"),
+      },
     ];
     const issues = [
-      "### Issues",
+      "### Issues (2)",
       "",
       "<details>",
-      "<summary>Issues (2)</summary>",
+      "<summary>View repositories</summary>",
       "",
       "<br>",
       "",
@@ -614,10 +625,10 @@ describe("render", () => {
       "</details>",
     ].join("\n");
     const discussions = [
-      "### Discussions",
+      "### Discussions (1)",
       "",
       "<details>",
-      "<summary>Discussions (1)</summary>",
+      "<summary>View repositories</summary>",
       "",
       "<br>",
       "",
@@ -643,15 +654,81 @@ describe("render", () => {
     );
     expect(
       render(settings, items, [
-        { name: "other/repo", issues: [], discussions: [] },
+        {
+          name: "other/repo",
+          issues: [],
+          discussions: [],
+          repository: items[0].repository,
+        },
       ]),
     ).toBe(prOnly);
     const both = render(settings, items, [
-      { name: "other/repo", issues: [1], discussions: [2, 3] },
+      {
+        name: "other/repo",
+        issues: [1],
+        discussions: [2, 3],
+        repository: items[0].repository,
+      },
     ]);
-    expect(both).toContain("<summary>Issues (1)</summary>");
-    expect(both).toContain("<summary>Discussions (2)</summary>");
+    expect(both).toContain(
+      "### Issues (1)\n\n<details>\n<summary>View repositories</summary>",
+    );
+    expect(both).toContain(
+      "### Discussions (2)\n\n<details>\n<summary>View repositories</summary>",
+    );
     expect(both).not.toContain("/discussions/2");
+  });
+
+  it("shares repository badge settings and language overrides with both activity tables", () => {
+    const activity = [
+      {
+        name: "other/activity-only",
+        issues: [1],
+        discussions: [2],
+        repository: repository("other/activity-only", 100, { language: "Go" }),
+      },
+      {
+        name: "other/no-language",
+        issues: [3],
+        discussions: [4],
+        repository: repository("other/no-language"),
+      },
+    ];
+    const settings = config({
+      showLanguage: true,
+      languageOverrides: { "OTHER/activity-only": "Rust" },
+    });
+    const result = render(settings, [], activity);
+    for (const label of ["Issues", "Discussions"]) {
+      const section = result
+        .split(`### ${label} (2)`)[1]
+        .split("</details>")[0];
+      expect(section).toContain(`| Repository | ${label} | Stars | Language |`);
+      expect(section).toContain(
+        "https://img.shields.io/github/stars/other/activity-only?",
+      );
+      expect(section).toContain("message=Rust&color=dea584");
+      expect(section).not.toContain("message=Go");
+      expect(section).toContain(
+        "https://img.shields.io/github/stars/other/no-language?",
+      );
+      expect(section).toMatch(
+        /\| \[!\[Stars for other\/no-language\].*\| {2}\|/,
+      );
+    }
+    const starsOnly = render(config(), [], activity);
+    expect(starsOnly).toContain("| Repository | Issues | Stars |");
+    expect(starsOnly).toContain("| Repository | Discussions | Stars |");
+    expect(starsOnly).not.toContain("| Language |");
+    const languageOnly = render(
+      config({ showStars: false, showLanguage: true }),
+      [],
+      activity,
+    );
+    expect(languageOnly).toContain("| Repository | Issues | Language |");
+    expect(languageOnly).toContain("| Repository | Discussions | Language |");
+    expect(languageOnly).not.toContain("shields.io/github/stars/");
+    expect(languageOnly).toContain("message=Go&color=00add8");
   });
 
   it("supports hiding stars and renders an empty result", () => {

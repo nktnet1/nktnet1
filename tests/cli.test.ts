@@ -744,7 +744,11 @@ describe("CLI", () => {
 it("writes a collapsed activity table and separate snapshot, and reuses them offline", async () => {
   await writeFile(
     configPath,
-    JSON.stringify({ username: "nktnet1", trackActivity: true }),
+    JSON.stringify({
+      username: "nktnet1",
+      trackActivity: true,
+      showLanguage: true,
+    }),
   );
   const io = output();
   const env = { GH_TOKEN: "token" };
@@ -820,7 +824,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     );
   expect(await run(args("generate"), env, fetcher, io)).toBe(0);
   expect(io.out.mock.calls.flat().join("")).toContain(
-    "<summary>Issues (2)</summary>",
+    "### Issues (2)\n\n<details>\n<summary>View repositories</summary>",
   );
   expect(await readFile(readmePath, "utf8")).toBe(original);
   await expect(
@@ -840,21 +844,33 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     "**1 external repository** &middot; **1 merged PR**",
   );
   const [prSection, activitySection] = readme.split(
-    "### Issues\n\n<details>\n<summary>Issues (2)</summary>\n\n<br>\n\n",
+    "### Issues (2)\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n",
   );
   expect(prSection).not.toContain("Discussions");
   expect(prSection).not.toContain("Issues");
-  expect(activitySection).toMatch(/\| Repository\s*\|\s*Issues\s*\|/);
+  expect(activitySection).toMatch(
+    /\| Repository\s*\|\s*Issues\s*\|\s*Stars\s*\|\s*Language\s*\|/,
+  );
   expect(activitySection).toContain(
     "[1](https://github.com/other/example/issues?q=is%3Aissue+author%3Anktnet1)",
   );
   expect(activitySection).toContain(
-    "### Discussions\n\n<details>\n<summary>Discussions (2)</summary>\n\n<br>\n\n",
+    "### Discussions (2)\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n",
   );
-  expect(activitySection).toMatch(/\| Repository\s*\|\s*Discussions\s*\|/);
+  expect(activitySection).toMatch(
+    /\| Repository\s*\|\s*Discussions\s*\|\s*Stars\s*\|\s*Language\s*\|/,
+  );
   expect(activitySection).toContain(
     "[1](https://github.com/other/example/discussions?discussions_q=author%3Anktnet1)",
   );
+  expect(activitySection).toContain(
+    "https://img.shields.io/github/stars/other/issue-only?",
+  );
+  expect(activitySection).toContain(
+    "https://img.shields.io/github/stars/other/discussion-only?",
+  );
+  expect(activitySection).toContain("message=Rust&color=dea584");
+  expect(activitySection).toContain("message=Go&color=00add8");
   expect(activitySection).toContain("</details>");
   const path = join(directory, "contributions-data.json");
   const data = JSON.parse(await readFile(path, "utf8"));
