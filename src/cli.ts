@@ -110,6 +110,7 @@ export const run = async (
             );
           },
         );
+        let repositoryCacheHit = false;
         const cached = cacheClient(client, {
           directory: join(
             dirname(parsed.config),
@@ -119,12 +120,11 @@ export const run = async (
           ttlSeconds: config.cacheTtlSeconds,
           refresh: parsed.refresh,
           token,
-          onHit: (kind, ageMs) => {
-            const hit = `${colour("gray", "[cache]")} ${colour("gray", `(${duration(ageMs)} old)`)}`;
+          onHit: (kind) => {
             if (kind === "search") {
-              io.err(`  ${hit} merged PR search\n`);
+              step("[cache]", "merged PR search\n");
             } else {
-              io.err(` ${hit}`);
+              repositoryCacheHit = true;
             }
           },
           onWarning: () =>
@@ -137,14 +137,11 @@ export const run = async (
             case "skipped":
               step(
                 "[skip]",
-                `${[
-                  colour("bold", progress.name),
-                  metric("PRs", count.format(progress.mergedPRs)),
-                  `${colour("yellow", "Excluded")} ${colour("gray", `(${progress.reason}, metadata skipped)`)}`,
-                ].join(separator)}\n`,
+                `${colour("bold", progress.name)}${separator}${colour("yellow", "Excluded")} ${colour("gray", `(${progress.reason}, metadata skipped)`)}\n    ${metric("PRs", count.format(progress.mergedPRs))}\n`,
               );
               break;
             case "started":
+              repositoryCacheHit = false;
               if (progress.current === 1) {
                 stage(
                   "Fetching",
@@ -193,10 +190,12 @@ export const run = async (
                   language,
                   progress.language === null ? "gray" : "cyan",
                 ),
-                `${status}${reason}${priority}`,
               ];
+              const request = repositoryCacheHit
+                ? colour("gray", "[cache]")
+                : timing(progress.elapsedMs);
               io.err(
-                `${alias} ${timing(progress.elapsedMs)}${separator}${details.join(separator)}\n`,
+                `${alias} ${request}${separator}${status}${reason}${priority}\n    ${details.join(separator)}\n`,
               );
               break;
             }

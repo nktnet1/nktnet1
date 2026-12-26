@@ -160,12 +160,12 @@ describe("CLI", () => {
     const cachedIo = output();
     expect(await run(args("generate"), env, offline, cachedIo)).toBe(0);
     expect(offline).not.toHaveBeenCalled();
-    expect(logs(cachedIo)).toMatch(
-      /\[cache\] \(\d+\.\d{2}s old\) merged PR search/,
+    expect(logs(cachedIo)).toContain("  [cache] merged PR search\n");
+    expect(logs(cachedIo)).toContain(
+      "  [1/1] other/example [cache] | Included\n    stars: 10 | PRs: 1 | score: 1.64 | lang: Markdown\n",
     );
-    expect(logs(cachedIo)).toMatch(
-      /other\/example \[cache\] \(\d+\.\d{2}s old\)/,
-    );
+    expect(logs(cachedIo)).not.toMatch(/\(\d+\.\d{2}s(?: old)?\)/);
+    expect(logs(cachedIo)).toMatch(/Total time: \d+\.\d{2}s\n/);
     expect(logs(cachedIo)).toContain("lang: Markdown");
     expect(cachedIo.out.mock.calls.flat().join("")).toContain(
       "message=Markdown",
@@ -183,6 +183,42 @@ describe("CLI", () => {
     );
     expect(await run(args("generate"), env, uncached, output())).toBe(0);
     expect(uncached).toHaveBeenCalledTimes(2);
+  });
+  it("distinguishes cached and live repository timings within the same generation", async () => {
+    await writeFile(
+      configPath,
+      JSON.stringify({
+        username: "nktnet1",
+        excludeRepositories: ["other/second"],
+      }),
+    );
+    const seed = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          total_count: 2,
+          incomplete_results: false,
+          items: ["other/example", "other/second"].map((name) => ({
+            repository_url: `https://api.github.com/repos/${name}`,
+            number: 1,
+          })),
+        }),
+      )
+      .mockResolvedValueOnce(metadata());
+    expect(await run(args("generate"), {}, seed, output())).toBe(0);
+    await writeFile(configPath, JSON.stringify({ username: "nktnet1" }));
+    const second = { ...(await metadata().json()), full_name: "other/second" };
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(second));
+    const io = output();
+    expect(await run(args("generate"), {}, fetcher, io)).toBe(0);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(logs(io)).toContain("  [cache] merged PR search\n");
+    expect(logs(io)).toContain("  [1/2] other/example [cache] | Included\n");
+    expect(logs(io)).toMatch(
+      / {2}\[2\/2\] other\/second \(\d+\.\d{2}s\) \| Included\n {4}stars: 10/,
+    );
   });
   it("warns without failing generation when the local cache cannot be written", async () => {
     await writeFile(join(directory, ".cache"), "not a directory");
@@ -233,7 +269,7 @@ describe("CLI", () => {
       })
       .mockImplementationOnce(async () => {
         expect(logs(io)).toMatch(
-          / {2}\[1\/2\] other\/example \(\d+\.\d{2}s\) \| stars: 10 \| PRs: 100 \| score: 5\.05 \| lang: TypeScript \| Included\n/,
+          / {2}\[1\/2\] other\/example \(\d+\.\d{2}s\) \| Included\n {4}stars: 10 \| PRs: 100 \| score: 5\.05 \| lang: TypeScript\n/,
         );
         expect(logs(io)).toContain("  [2/2] other/second");
         return Response.json({
@@ -243,7 +279,7 @@ describe("CLI", () => {
       });
     expect(await run(args("generate"), {}, fetcher, io)).toBe(0);
     expect(logs(io)).toMatch(
-      / {2}\[2\/2\] other\/second \(\d+\.\d{2}s\) \| stars: 10 \| PRs: 1 \| score: 1\.64 \| lang: TypeScript \| Included\n/,
+      / {2}\[2\/2\] other\/second \(\d+\.\d{2}s\) \| Included\n {4}stars: 10 \| PRs: 1 \| score: 1\.64 \| lang: TypeScript\n/,
     );
     expect(logs(io)).toContain(
       "Rendering 2 matching repositories, 101 merged PRs",
@@ -360,22 +396,22 @@ describe("CLI", () => {
     expect(fetcher).toHaveBeenCalledTimes(6);
     const log = logs(io);
     expect(log).toContain(
-      "[skip] other/skip | PRs: 2 | Excluded (excluded repository, metadata skipped)",
+      "[skip] other/skip | Excluded (excluded repository, metadata skipped)\n    PRs: 2\n",
     );
     expect(log).toContain(
-      "[skip] skiporg/repo | PRs: 2 | Excluded (excluded owner, metadata skipped)",
+      "[skip] skiporg/repo | Excluded (excluded owner, metadata skipped)\n    PRs: 2\n",
     );
     expect(log).toContain(
-      "[skip] nktnet1/owned | PRs: 2 | Excluded (own repository, metadata skipped)",
+      "[skip] nktnet1/owned | Excluded (own repository, metadata skipped)\n    PRs: 2\n",
     );
     expect(log).toMatch(
-      /other\/few \(\d+\.\d{2}s\) \| stars: 500 \| PRs: 1 \| score: 3\.30 \| lang: none \| Excluded \(below 2 merged PR minimum\)/,
+      /other\/few \(\d+\.\d{2}s\) \| Excluded \(below 2 merged PR minimum\)\n {4}stars: 500 \| PRs: 1 \| score: 3\.30 \| lang: none\n/,
     );
     expect(log).toMatch(
-      /other\/small \(\d+\.\d{2}s\) \| stars: 5 \| PRs: 2 \| score: 1\.73 \| lang: none \| Excluded \(below 100 star minimum\)\n/,
+      /other\/small \(\d+\.\d{2}s\) \| Excluded \(below 100 star minimum\)\n {4}stars: 5 \| PRs: 2 \| score: 1\.73 \| lang: none\n/,
     );
     expect(log).toMatch(
-      /other\/alias -> other\/curated \(\d+\.\d{2}s\) \| stars: 10 \| PRs: 2 \| score: 2\.00 \| lang: none \| Included \(star exception\) \| Low priority/,
+      /other\/alias -> other\/curated \(\d+\.\d{2}s\) \| Included \(star exception\) \| Low priority\n {4}stars: 10 \| PRs: 2 \| score: 2\.00 \| lang: none\n/,
     );
     expect(log).toMatch(/other\/private .* \| Excluded \(not public\)/);
     expect(log).toContain("Rendering 1 matching repositories, 2 merged PRs");

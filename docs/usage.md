@@ -59,9 +59,9 @@ APIs and `util.styleText`, with Commander and Valibot.
    ```
 
    Progress is written to stderr as search pages and repository metadata are
-   fetched, with elapsed times for individual search pages and repository requests.
-   Each completed metadata request reports stars, merged PR count, weighted score,
-   primary language, and inclusion or exclusion status. Reasons are shown for
+   fetched, with elapsed times for live search pages and repository requests.
+   Each repository has a heading with its status and an indented line of metrics:
+   stars, merged PR count, weighted score and primary language. Reasons are shown for
    exclusions and star exceptions only, with a separate low-priority marker.
    Progress counters align, repository names are emphasised, and metric values
    and statuses use selective colour on supported terminals.
@@ -186,7 +186,8 @@ Successful, complete PR searches and public repository metadata are cached in
 individually after `cacheTtlSeconds` (one hour by default). Repeated previews,
 README generation and pre-commit hooks reuse fresh entries, so adjusting filters,
 sorting or language labels does not require fetching the same data again.
-Progress logs identify cache hits and their age. The cache is ignored by Git.
+Progress logs identify cache hits with `[cache]` instead of elapsed times or
+entry ages. Total generation time is always reported. The cache is ignored by Git.
 Tokens are not stored in the cache, and entries are scoped to the credential
 and query or repository. Invalid or expired entries are fetched again. Failed
 requests are not cached, non-public metadata is not saved, and writes are atomic.
