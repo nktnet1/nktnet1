@@ -315,6 +315,18 @@ describe("render", () => {
     );
   });
 
+  it("renders the configured interactive view URL between the summary and table", () => {
+    const items = [{ repository: repository("other/repo"), numbers: [1] }];
+    const pagesUrl = "https://nktnet1.github.io/nktnet1/";
+    const original = render(config(), items);
+    expect(render(config({ pagesUrl }), items)).toBe(
+      original.replace("\n\n", `\n\nInteractive view: <${pagesUrl}>\n\n`),
+    );
+    expect(render(config({ pagesUrl }), [])).toBe(
+      `*No matching public merged pull requests.*\n\nInteractive view: <${pagesUrl}>`,
+    );
+  });
+
   it("supports optional descriptions and individual PR links while escaping table and marker syntax", () => {
     const result = render(config({ showDescriptions: true, maxPRLinks: 1 }), [
       {
@@ -449,6 +461,65 @@ describe("render", () => {
       );
     }
     expect(result).not.toContain("<details>");
+  });
+
+  it("collapses both lower-priority tiers without changing counts, columns or order within each group", () => {
+    const items = [
+      { repository: repository("other/first"), numbers: [2, 1] },
+      { repository: repository("other/second"), numbers: [3] },
+      {
+        repository: repository("other/Docs", 0, { language: "Markdown" }),
+        numbers: [4],
+      },
+      { repository: repository("other/types"), numbers: [6, 5] },
+      { repository: repository("other/list"), numbers: [7] },
+    ];
+    const settings = {
+      showLanguage: true,
+      showDescriptions: true,
+      maxPRLinks: 1,
+    };
+    const result = render(
+      config({
+        ...settings,
+        secondaryRepositories: ["OTHER/DOCS", "other/types"],
+        deprioritizedRepositories: ["other/types", "OTHER/LIST"],
+      }),
+      items,
+    );
+    const visible = render(config(settings), items.slice(0, 2)).split(
+      "\n\n",
+    )[1];
+    const collapsed = render(config(settings), items.slice(2)).split("\n\n")[1];
+    expect(result).toBe(
+      [
+        "**5 external repositories** &middot; **7 merged PRs**",
+        visible,
+        `<details>\n<summary>More contributions</summary>\n\n${collapsed}\n\n</details>`,
+      ].join("\n\n"),
+    );
+  });
+
+  it("omits the main table when every repository is lower priority", () => {
+    const items = [{ repository: repository("other/docs"), numbers: [1] }];
+    const original = render(config(), items);
+    const result = render(
+      config({ secondaryRepositories: ["other/docs"] }),
+      items,
+    );
+    expect(result).toBe(
+      `${original.replace(
+        "\n\n",
+        "\n\n<details>\n<summary>More contributions</summary>\n\n",
+      )}\n\n</details>`,
+    );
+  });
+
+  it("does not add a collapsed section for unmatched priority entries", () => {
+    const items = [{ repository: repository("other/repo"), numbers: [1] }];
+    expect(
+      render(config({ deprioritizedRepositories: ["other/missing"] }), items),
+    ).toBe(render(config(), items));
   });
 
   it("supports hiding stars and renders an empty result", () => {

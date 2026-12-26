@@ -99,6 +99,11 @@ describe("CLI", () => {
     ).toBe("Bearer primary");
   });
   it("writes only with explicit permission and is idempotent", async () => {
+    const pagesUrl = "https://nktnet1.github.io/nktnet1/";
+    await writeFile(
+      configPath,
+      JSON.stringify({ username: "nktnet1", pagesUrl }),
+    );
     const io = output();
     const fetcher = fetchFixture();
     expect(
@@ -115,6 +120,7 @@ describe("CLI", () => {
     const after = await readFile(readmePath, "utf8");
     expect(after).toContain("# Profile\n");
     expect(after).toContain("other/example");
+    expect(after).toContain(`Interactive view: <${pagesUrl}>\n\n| Repository`);
     expect(after).toContain("# Profile\n\n");
     expect(logs(io)).toContain(" with Biome\n");
     expect(logs(io)).toContain("Writing ");
@@ -141,6 +147,84 @@ describe("CLI", () => {
     expect(await readFile(dataPath, "utf8")).toBe(snapshot);
     expect(logs(io)).toContain("already up to date");
     expect(logs(io)).toMatch(/Total time: \d+\.\d{2}s\n/);
+  });
+  it("formats collapsed contributions and retains every repository in the site data", async () => {
+    const pagesUrl = "https://nktnet1.github.io/nktnet1/";
+    await writeFile(
+      configPath,
+      JSON.stringify({
+        username: "nktnet1",
+        pagesUrl,
+        secondaryRepositories: ["other/docs"],
+        deprioritizedRepositories: ["other/list"],
+      }),
+    );
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          total_count: 3,
+          incomplete_results: false,
+          items: ["example", "docs", "list"].map((name, index) => ({
+            repository_url: `https://api.github.com/repos/other/${name}`,
+            number: index + 1,
+          })),
+        }),
+      )
+      .mockResolvedValueOnce(metadata());
+    for (const name of ["docs", "list"]) {
+      fetcher.mockResolvedValueOnce(
+        Response.json({
+          full_name: `other/${name}`,
+          private: false,
+          visibility: "public",
+          description: null,
+          stargazers_count: 20,
+          language: null,
+        }),
+      );
+    }
+    const env = { GH_TOKEN: "token" };
+    expect(await run(args("generate", "--write"), env, fetcher, output())).toBe(
+      0,
+    );
+    const after = await readFile(readmePath, "utf8");
+    expect(after).toContain(`Interactive view: <${pagesUrl}>`);
+    expect(after).toContain(
+      "**3 external repositories** &middot; **3 merged PRs**",
+    );
+    const [visible, collapsed] = after.split("<details>");
+    expect(visible).toContain("[other/example]");
+    expect(visible).not.toContain("[other/docs]");
+    expect(visible).not.toContain("[other/list]");
+    expect(collapsed).toMatch(
+      /<summary>More contributions<\/summary>\n\n\| Repository/,
+    );
+    expect(collapsed).toContain("[other/docs]");
+    expect(collapsed).toContain("[other/list]");
+    expect(collapsed).not.toContain("[other/example]");
+    expect(collapsed).toMatch(/\n\n<\/details>/);
+    const dataPath = join(directory, "contributions-data.json");
+    const snapshot = await readFile(dataPath, "utf8");
+    expect(JSON.parse(snapshot)).toMatchObject({
+      repositories: [
+        { name: "other/example" },
+        { name: "other/docs" },
+        { name: "other/list" },
+      ],
+    });
+    const offline = vi.fn<typeof fetch>();
+    expect(
+      await run(
+        args("generate", "--write", "--offline"),
+        env,
+        offline,
+        output(),
+      ),
+    ).toBe(0);
+    expect(offline).not.toHaveBeenCalled();
+    expect(await readFile(readmePath, "utf8")).toBe(after);
+    expect(await readFile(dataPath, "utf8")).toBe(snapshot);
   });
   it("writes the primary-language badge when enabled, preserving it through formatting", async () => {
     await writeFile(

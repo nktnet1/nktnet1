@@ -209,8 +209,14 @@ export const languageFor = (config: Config, repository: Repository) =>
   )?.[1] ?? repository.language;
 
 export const render = (config: Config, items: Contribution[]): string => {
+  const pagesLink =
+    config.pagesUrl === undefined
+      ? []
+      : [`Interactive view: <${config.pagesUrl}>`];
   if (items.length === 0) {
-    return "*No matching public merged pull requests.*";
+    return ["*No matching public merged pull requests.*", ...pagesLink].join(
+      "\n\n",
+    );
   }
   const headings = ["Repository", "Pull Requests"];
   const alignment = [":---", "---:"];
@@ -231,7 +237,14 @@ export const render = (config: Config, items: Contribution[]): string => {
     alignment.push(":---");
   }
   const row = (cells: string[]) => `| ${cells.join(" | ")} |`;
-  const rows = items.map(({ repository, numbers }) => {
+  const collapsed = new Set(
+    [...config.secondaryRepositories, ...config.deprioritizedRepositories].map(
+      (name) => name.toLowerCase(),
+    ),
+  );
+  const visibleRows: string[] = [];
+  const collapsedRows: string[] = [];
+  for (const { repository, numbers } of items) {
     const url = `https://github.com/${repository.full_name}`;
     const query = new URLSearchParams({
       q: `is:pr is:merged author:${config.username}`,
@@ -264,13 +277,33 @@ export const render = (config: Config, items: Contribution[]): string => {
           .join(", "),
       );
     }
-    return row(cells);
-  });
-  const table = [row(headings), row(alignment), ...rows].join("\n");
+    const rows = collapsed.has(repository.full_name.toLowerCase())
+      ? collapsedRows
+      : visibleRows;
+    rows.push(row(cells));
+  }
+  const table = (rows: string[]) =>
+    [row(headings), row(alignment), ...rows].join("\n");
   const totalPRs = items.reduce(
     (total, item) => total + item.numbers.length,
     0,
   );
   const summary = `**${formatCount.format(items.length)} external ${items.length === 1 ? "repository" : "repositories"}** &middot; **${formatCount.format(totalPRs)} merged ${totalPRs === 1 ? "PR" : "PRs"}**`;
-  return [summary, table].join("\n\n");
+  const sections = [summary, ...pagesLink];
+  if (visibleRows.length > 0) {
+    sections.push(table(visibleRows));
+  }
+  if (collapsedRows.length > 0) {
+    sections.push(
+      [
+        "<details>",
+        "<summary>More contributions</summary>",
+        "",
+        table(collapsedRows),
+        "",
+        "</details>",
+      ].join("\n"),
+    );
+  }
+  return sections.join("\n\n");
 };

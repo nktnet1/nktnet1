@@ -17,8 +17,19 @@ export const RepositoryNameSchema = v.pipe(
 );
 const CountSchema = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 const PositiveCountSchema = v.pipe(v.number(), v.safeInteger(), v.minValue(1));
+export const HomepageSchema = v.pipe(
+  v.string(),
+  v.url(),
+  v.regex(/^https?:\/\//i, "Expected an HTTP or HTTPS website"),
+);
 export const ConfigSchema = v.strictObject({
   username: LoginSchema,
+  pagesUrl: v.optional(
+    v.pipe(
+      HomepageSchema,
+      v.regex(/^[^\s<>\p{Cc}]+$/u, "Expected a Markdown-safe website URL"),
+    ),
+  ),
   excludeRepositories: v.optional(v.array(RepositoryNameSchema), []),
   excludeOwners: v.optional(v.array(LoginSchema), []),
   minimumStars: v.optional(CountSchema, 0),
@@ -92,11 +103,6 @@ const LicenseSchema = v.object({
   name: v.pipe(v.string(), v.nonEmpty()),
   spdx_id: v.nullable(v.string()),
 });
-export const HomepageSchema = v.pipe(
-  v.string(),
-  v.url(),
-  v.regex(/^https?:\/\//i, "Expected an HTTP or HTTPS website"),
-);
 const TimestampSchema = v.pipe(v.string(), v.isoTimestamp());
 
 export const RepositorySchema = v.object({

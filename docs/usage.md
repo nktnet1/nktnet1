@@ -96,6 +96,7 @@ defaults shown below. The names in the lists are examples. The checked-in
 ```json
 {
   "username": "nktnet1",
+  "pagesUrl": "https://nktnet1.github.io/nktnet1/",
   "excludeRepositories": ["example-org/example-repo"],
   "excludeOwners": ["example-owner"],
   "minimumStars": 0,
@@ -116,6 +117,7 @@ defaults shown below. The names in the lists are examples. The checked-in
 | Key                         | Meaning                                                                                                                               |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `username`                  | GitHub login whose merged PRs are searched; repositories it owns are always excluded.                                                 |
+| `pagesUrl`                  | Optional absolute HTTP(S) URL for the interactive view link above the generated table.                                                |
 | `excludeRepositories`       | Exact `owner/repo` names to exclude, case-insensitive.                                                                                |
 | `excludeOwners`             | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown. |
 | `minimumStars`              | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                        |
@@ -141,15 +143,21 @@ Use canonical repository names (after any GitHub rename) for star exceptions.
 Selected documentation and type-definition repositories are placed in the
 intermediate tier via `secondaryRepositories`. Curated lists and resource
 indexes are retained but placed at the bottom via `deprioritizedRepositories`,
-including listings of your own projects. Both settings affect ordering only and
-do not bypass any filters. A repository listed in both belongs to the final tier.
+including listings of your own projects. Both settings affect ordering and
+collapse those repositories in the README, but do not bypass any filters.
+A repository listed in both belongs to the final tier.
 The generator does not attempt to infer the type of contribution or ownership
 of projects mentioned within PRs. Small test and bug-report repositories are
 left to the star threshold rather than listed individually.
 
-The profile shows a total repository and merged PR count, followed by a compact
-Markdown table with repository links, linked merged PR counts and dynamic star
-badges and primary-language badges (when enabled). All matching repositories appear in one table, with no collapsed rows.
+The profile shows a total repository and merged PR count, an interactive view
+link when `pagesUrl` is configured, and a compact Markdown table with repository
+links, linked merged PR counts, dynamic star badges and primary-language badges
+(when enabled). Secondary and deprioritised repositories appear in a separate
+collapsed "More contributions" section, in their existing order. The totals
+include every matching repository, and the interactive site still lists them all.
+The generator omits the collapsed section when there are no lower-priority
+matches and omits the main table when every match is lower priority.
 The default `weighted` ordering balances repository popularity with contribution
 frequency using `log10(stars + 1) + 2 * log10(mergedPRs + 1)`. The logarithms
 reduce the influence of outliers, and merged PRs receive twice the weight of

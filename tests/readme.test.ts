@@ -102,8 +102,25 @@ describe("configuration", () => {
       maxPRLinks: 0,
     });
   });
+  it("accepts a configured interactive view URL", async () => {
+    const path = join(directory, "config.json");
+    const pagesUrl = "https://example.org/contributions/";
+    await writeFile(path, JSON.stringify({ username: "nktnet1", pagesUrl }));
+    expect((await readConfig(path)).pagesUrl).toBe(pagesUrl);
+  });
   it.each([
     { username: "a b" },
+    { username: "ok", pagesUrl: "javascript:alert(1)" },
+    { username: "ok", pagesUrl: "/contributions/" },
+    { username: "ok", pagesUrl: "https://example.org/with space" },
+    {
+      username: "ok",
+      pagesUrl: "https://example.org/>[link](https://evil.example)",
+    },
+    {
+      username: "ok",
+      pagesUrl: "https://example.org/\n<!-- contributions:end -->",
+    },
     { username: "ok", unknown: true },
     { username: "ok", excludeRepositories: ["bad"] },
     { username: "ok", secondaryRepositories: ["bad"] },
