@@ -206,16 +206,16 @@ const RepositoryDetails = ({ repo }: { repo: Repository }) => (
           </div>
         )}
         {repo.homepage && (
-          <div className="flex items-baseline gap-1">
-            <dt>Website:</dt>
-            <dd>
+          <div className="flex max-w-full items-baseline gap-1">
+            <dt className="shrink-0">Website:</dt>
+            <dd className="min-w-0">
               <a
                 className={link}
                 href={repo.homepage}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Project website
+                {repo.homepage}
               </a>
             </dd>
           </div>

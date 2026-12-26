@@ -253,6 +253,7 @@ describe("Static contribution site", () => {
         const description =
           "Authentication and authorisation for services. ".repeat(20);
         const topic = "long-repository-topic-".repeat(20);
+        const homepage = `https://example.org/${"documentation-".repeat(30)}?version=latest#installation`;
         await render(
           <NuqsTestingAdapter hasMemory>
             <App
@@ -260,7 +261,11 @@ describe("Static contribution site", () => {
                 ...profile,
                 repositories: [
                   { ...profile.repositories[0], description, topics: [topic] },
-                  { ...profile.repositories[1], license: "Apache-2.0" },
+                  {
+                    ...profile.repositories[1],
+                    license: "Apache-2.0",
+                    homepage,
+                  },
                 ],
               }}
             />
@@ -298,6 +303,10 @@ describe("Static contribution site", () => {
         expect(section.element().scrollWidth).toBe(scrollWidth);
         await alpha.click();
         await expect.element(page.getByText("Apache-2.0")).toBeVisible();
+        const website = page.getByRole("link", { name: homepage, exact: true });
+        await expect.element(website).toBeVisible();
+        await expect.element(website).toHaveAttribute("href", homepage);
+        expect(website.element().getClientRects().length).toBeGreaterThan(1);
         expect(columnBounds()).toEqual(collapsed);
         expect(section.element().scrollWidth).toBe(scrollWidth);
         await beta.click();
@@ -516,7 +525,10 @@ describe("Static contribution site", () => {
     await expect
       .element(page.getByText("Archived", { exact: true }))
       .toBeVisible();
-    const website = page.getByRole("link", { name: "Project website" });
+    const website = page.getByRole("link", {
+      name: "https://example.org/",
+      exact: true,
+    });
     await expect
       .element(website)
       .toHaveAttribute("href", "https://example.org/");
@@ -537,7 +549,7 @@ describe("Static contribution site", () => {
       .not.toBeInTheDocument();
   });
   it.each([
-    [{ homepage: "https://example.org/" }, "Project website"],
+    [{ homepage: "https://example.org/" }, "https://example.org/"],
     [{ pushedAt: "2026-01-02T03:04:05Z" }, "2026-01-02"],
     [{ archived: true }, "Archived"],
   ])("expands a row with only %j metadata", async (metadata, label) => {
