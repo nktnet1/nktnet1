@@ -623,6 +623,41 @@ describe("Static contribution site", () => {
       .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.has("languages"))
       .toBe(false);
   });
+  it("reserves scrollbar space beside language counts in a long list", async () => {
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App
+          profile={{
+            ...profile,
+            repositories: Array.from({ length: 20 }, (_, index) => ({
+              ...profile.repositories[0],
+              name: `owner/repo-${index}`,
+              language: `Language ${index.toString().padStart(2, "0")}`,
+            })),
+          }}
+        />
+      </NuqsTestingAdapter>,
+    );
+    await page.getByRole("button", { name: "Languages", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "Filter by language" });
+    const list = menu.getByRole("group", { name: "Available languages" });
+    await expect.element(list).toBeVisible();
+    const element = list.element();
+    expect(element.scrollHeight).toBeGreaterThan(element.clientHeight);
+    const style = getComputedStyle(element);
+    expect(style.scrollbarGutter).toBe("stable");
+    const rem = Number.parseFloat(
+      getComputedStyle(document.documentElement).fontSize,
+    );
+    expect(Number.parseFloat(style.paddingRight)).toBeCloseTo(0.5 * rem);
+    for (const label of element.querySelectorAll("label")) {
+      const badge = label.lastElementChild;
+      expect(badge?.textContent).toBe("(1)");
+      expect(badge?.getBoundingClientRect().right).toBeLessThanOrEqual(
+        element.getBoundingClientRect().left + element.clientWidth - 0.5 * rem,
+      );
+    }
+  });
   it("handles tabs with no known languages", async () => {
     await render(
       <NuqsTestingAdapter hasMemory>
@@ -941,6 +976,33 @@ describe("Separate contribution tabs", () => {
     await expect
       .poll(names)
       .toEqual(["owner/beta", "other/alpha", "owner/none", "owner/zeta"]);
+  });
+  it("right-aligns numeric headers and cells in every contribution tab", async () => {
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App profile={withActivity} />
+      </NuqsTestingAdapter>,
+    );
+    for (const [tabName, countHeader] of [
+      ["Pull requests", "Pull Requests"],
+      ["Issues", "Issues"],
+      ["Discussions", "Discussions"],
+    ]) {
+      await tab(tabName).click();
+      await expect.element(column(countHeader)).toBeVisible();
+      const cells = document.querySelectorAll(
+        "main table th, main table tbody td:not([colspan])",
+      );
+      expect(cells.length).toBeGreaterThan(4);
+      for (const [index, cell] of Array.from(cells).entries()) {
+        const numeric = index % 4 === 1 || index % 4 === 2;
+        const style = getComputedStyle(cell);
+        expect(style.textAlign).toBe(numeric ? "right" : "left");
+        expect(style.fontVariantNumeric).toBe(
+          numeric ? "tabular-nums" : "normal",
+        );
+      }
+    }
   });
   it("shows repository stars, languages and details for activity-only repositories", async () => {
     await render(

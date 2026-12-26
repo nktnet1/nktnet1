@@ -71,7 +71,7 @@ const LanguageOptions = ({
           Invert
         </Button>
       </fieldset>
-      <fieldset className="max-h-64 min-w-0 overflow-y-auto py-1">
+      <fieldset className="max-h-64 min-w-0 overflow-y-auto py-1 pr-2 scrollbar-gutter-stable">
         <legend className="sr-only">Available languages</legend>
         {visible.length === 0 ? (
           <p className="px-2 py-3 text-sm text-muted">No matching languages.</p>

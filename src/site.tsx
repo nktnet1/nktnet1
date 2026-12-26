@@ -76,6 +76,9 @@ const features = tableFeatures({
 });
 const helper = createColumnHelper<typeof features, RepositoryRow>();
 const count = new Intl.NumberFormat("en-US");
+const numericColumns = new Set(["mergedPRs", "issues", "discussions", "stars"]);
+const columnAlignment = (id: string) =>
+  numericColumns.has(id) ? "text-right tabular-nums" : "text-left";
 const link =
   "font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
 const themeIcons = {
@@ -442,6 +445,7 @@ export const App = ({ profile }: { profile: Profile }) => {
               <tr key={group.id}>
                 {group.headers.map((header) => {
                   const direction = header.column.getIsSorted();
+                  const alignment = columnAlignment(header.column.id);
                   return (
                     <th
                       scope="col"
@@ -453,11 +457,11 @@ export const App = ({ profile }: { profile: Profile }) => {
                             ? "descending"
                             : undefined
                       }
-                      className="px-3 py-3 font-semibold sm:px-4"
+                      className={`px-3 py-3 font-semibold sm:px-4 ${alignment}`}
                     >
                       <button
                         type="button"
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-left hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${alignment}`}
                         title={
                           direction === "asc"
                             ? "Sort descending"
@@ -498,7 +502,7 @@ export const App = ({ profile }: { profile: Profile }) => {
                   {row.getAllCells().map((cell) => (
                     <td
                       key={cell.id}
-                      className="px-3 py-3 align-middle wrap-anywhere sm:px-4"
+                      className={`px-3 py-3 align-middle wrap-anywhere sm:px-4 ${columnAlignment(cell.column.id)}`}
                     >
                       {cell.column.id === "name" ? (
                         <div className="flex items-center gap-1">
