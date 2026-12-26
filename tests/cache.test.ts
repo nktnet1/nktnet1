@@ -1,0 +1,185 @@
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cacheClient } from "../src/cache.ts";
+import type { GitHubClient } from "../src/github.ts";
+import type { Repository } from "../src/schemas.ts";
+
+let directory: string;
+beforeEach(async () => {
+  directory = await realpath(
+    await mkdtemp(join(tmpdir(), "contributions-cache-")),
+  );
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await rm(directory, { recursive: true, force: true });
+});
+const repo: Repository = {
+  full_name: "other/example",
+  private: false,
+  visibility: "public",
+  description: null,
+  stargazers_count: 100,
+  language: null,
+};
+const prs = [{ repository_url: "other/example", number: 1 }];
+const fixture = () => ({
+  search: vi.fn<GitHubClient["search"]>().mockResolvedValue(prs),
+  repository: vi.fn<GitHubClient["repository"]>().mockResolvedValue(repo),
+});
+const options = (
+  overrides: Partial<Parameters<typeof cacheClient>[1]> = {},
+) => ({
+  directory: join(directory, "cache"),
+  ttlSeconds: 3600,
+  refresh: false,
+  token: "secret-token",
+  onHit: vi.fn(),
+  onWarning: vi.fn(),
+  ...overrides,
+});
+const onlyFile = async (path: string) => join(path, (await readdir(path))[0]);
+
+describe("local GitHub cache", () => {
+  it("persists validated searches and metadata between clients, without storing the token", async () => {
+    const opts = options();
+    const client = fixture();
+    const first = cacheClient(client, opts);
+    expect(await first.search("nktnet1")).toEqual(prs);
+    expect(await first.repository("other/example")).toEqual(repo);
+    expect(client.search).toHaveBeenCalledTimes(1);
+    expect(client.repository).toHaveBeenCalledTimes(1);
+    expect(opts.onHit).not.toHaveBeenCalled();
+    const next = fixture();
+    const second = cacheClient(next, opts);
+    expect(await second.search("NKTNET1")).toEqual(prs);
+    expect(await second.repository("OTHER/EXAMPLE")).toEqual(repo);
+    expect(next.search).not.toHaveBeenCalled();
+    expect(next.repository).not.toHaveBeenCalled();
+    expect(opts.onHit).toHaveBeenCalledWith("search", expect.any(Number));
+    expect(opts.onHit).toHaveBeenCalledWith("repository", expect.any(Number));
+    const files = await readdir(opts.directory);
+    expect(files).toHaveLength(2);
+    for (const file of files) {
+      expect(file).toMatch(/^[a-f0-9]{64}\.json$/);
+      expect(await readFile(join(opts.directory, file), "utf8")).not.toContain(
+        "secret-token",
+      );
+    }
+  });
+  it("does not share cache across credentials or search users", async () => {
+    const client = fixture();
+    const opts = options();
+    await cacheClient(client, opts).search("nktnet1");
+    await cacheClient(client, opts).search("another-user");
+    await cacheClient(client, { ...opts, token: "different" }).search(
+      "nktnet1",
+    );
+    await cacheClient(client, { ...opts, token: undefined }).search("nktnet1");
+    expect(client.search).toHaveBeenCalledTimes(4);
+  });
+  it("bypasses and replaces entries on refresh, and disables all caching with a zero TTL", async () => {
+    const client = fixture();
+    const opts = options();
+    await cacheClient(client, opts).repository("other/example");
+    client.repository.mockResolvedValue({ ...repo, stargazers_count: 200 });
+    expect(
+      await cacheClient(client, { ...opts, refresh: true }).repository(
+        "other/example",
+      ),
+    ).toMatchObject({ stargazers_count: 200 });
+    expect(
+      await cacheClient(client, opts).repository("other/example"),
+    ).toMatchObject({ stargazers_count: 200 });
+    const disabled = cacheClient(client, { ...opts, ttlSeconds: 0 });
+    expect(disabled).toBe(client);
+    await disabled.repository("other/example");
+    expect(client.repository).toHaveBeenCalledTimes(3);
+  });
+  it.each([-1, 3600_000, 3600_001])(
+    "refetches expired or future-dated cache entries (age %d)",
+    async (age) => {
+      const client = fixture();
+      const opts = options();
+      const now = 1_800_000_000_000;
+      vi.spyOn(Date, "now").mockReturnValue(now - age);
+      await cacheClient(client, opts).search("nktnet1");
+      vi.mocked(Date.now).mockReturnValue(now);
+      await cacheClient(client, opts).search("nktnet1");
+      expect(client.search).toHaveBeenCalledTimes(2);
+    },
+  );
+  it.each([
+    "not JSON",
+    JSON.stringify({
+      storedAt: 0,
+      data: [{ repository_url: "invalid", number: 1 }],
+    }),
+    JSON.stringify({ storedAt: 0, data: [...prs, ...prs] }),
+    JSON.stringify({
+      storedAt: 0,
+      data: Array.from({ length: 1001 }, (_, i) => ({
+        repository_url: "other/example",
+        number: i + 1,
+      })),
+    }),
+  ])("refetches corrupt or invalid cached search entries", async (contents) => {
+    const client = fixture();
+    const opts = options();
+    await cacheClient(client, opts).search("nktnet1");
+    await writeFile(await onlyFile(opts.directory), contents);
+    expect(await cacheClient(client, opts).search("nktnet1")).toEqual(prs);
+    expect(client.search).toHaveBeenCalledTimes(2);
+  });
+  it.each([
+    { private: true, visibility: "private" as const },
+    { private: false, visibility: "internal" as const },
+  ])(
+    "never persists non-public metadata and invalidates the previous cached value",
+    async (fields) => {
+      const client = fixture();
+      const opts = options();
+      await cacheClient(client, opts).repository("other/example");
+      client.repository.mockResolvedValue({ ...repo, ...fields });
+      expect(
+        await cacheClient(client, { ...opts, refresh: true }).repository(
+          "other/example",
+        ),
+      ).toMatchObject(fields);
+      expect(await readdir(opts.directory)).toEqual([]);
+      expect(
+        await cacheClient(client, opts).repository("other/example"),
+      ).toMatchObject(fields);
+      expect(client.repository).toHaveBeenCalledTimes(3);
+    },
+  );
+  it("does not cache failed requests and retries them on the next invocation", async () => {
+    const client = fixture();
+    const opts = options();
+    client.search.mockRejectedValueOnce(new Error("Incomplete search"));
+    await expect(cacheClient(client, opts).search("nktnet1")).rejects.toThrow(
+      "Incomplete search",
+    );
+    expect(await cacheClient(client, opts).search("nktnet1")).toEqual(prs);
+    expect(client.search).toHaveBeenCalledTimes(2);
+  });
+  it("continues without a cache if the cache directory cannot be created", async () => {
+    const client = fixture();
+    const opts = options();
+    await mkdir(opts.directory);
+    await rm(opts.directory, { recursive: true });
+    await writeFile(opts.directory, "not a directory");
+    expect(await cacheClient(client, opts).search("nktnet1")).toEqual(prs);
+    expect(opts.onWarning).toHaveBeenCalledOnce();
+  });
+});

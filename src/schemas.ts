@@ -32,6 +32,14 @@ export const ConfigSchema = v.strictObject({
   showDescriptions: v.optional(v.boolean(), false),
   showStars: v.optional(v.boolean(), true),
   showLanguage: v.optional(v.boolean(), false),
+  cacheTtlSeconds: v.optional(CountSchema, 3600),
+  languageOverrides: v.optional(
+    v.record(
+      RepositoryNameSchema,
+      v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(100)),
+    ),
+    {},
+  ),
   maxPRLinks: v.optional(v.pipe(CountSchema, v.maxValue(100)), 0),
 });
 export type Config = v.InferOutput<typeof ConfigSchema>;
@@ -45,10 +53,15 @@ export const OptionsSchema = v.strictObject({
   config: PathSchema,
   readme: PathSchema,
   write: v.boolean(),
+  refresh: v.optional(v.boolean(), false),
 });
 export const EnvSchema = v.object({
   GH_TOKEN: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty())),
   GITHUB_TOKEN: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty())),
+});
+export const CachedPullRequestSchema = v.object({
+  repository_url: RepositoryNameSchema,
+  number: PositiveCountSchema,
 });
 export const PullRequestSchema = v.object({
   repository_url: v.pipe(

@@ -351,6 +351,34 @@ describe("render", () => {
     );
   });
 
+  it("supports explicit Markdown labels for repositories without a detected language", () => {
+    const items = [
+      { repository: repository("other/docs"), numbers: [1] },
+      { repository: repository("other/no-code"), numbers: [2] },
+    ];
+    const result = render(
+      config({
+        showLanguage: true,
+        showStars: false,
+        languageOverrides: { "OTHER/DOCS": "Markdown" },
+      }),
+      items,
+    );
+    expect(result).toContain(
+      "![Markdown](https://img.shields.io/static/v1?label=&message=Markdown&color=007ec6&style=flat-square)",
+    );
+    expect(
+      result.match(/https:\/\/img\.shields\.io\/static\/v1/g),
+    ).toHaveLength(1);
+    expect(() =>
+      config({ languageOverrides: { "bad-name": "Markdown" } }),
+    ).toThrow();
+    expect(() =>
+      config({ languageOverrides: { "other/docs": " " } }),
+    ).toThrow();
+    expect(() => config({ cacheTtlSeconds: -1 })).toThrow();
+  });
+
   it.each([
     ["C#", "C%23"],
     ["Objective-C", "Objective-C"],

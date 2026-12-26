@@ -96,6 +96,8 @@ describe("configuration", () => {
       showDescriptions: false,
       showStars: true,
       showLanguage: false,
+      cacheTtlSeconds: 3600,
+      languageOverrides: {},
       maxPRLinks: 0,
     });
   });

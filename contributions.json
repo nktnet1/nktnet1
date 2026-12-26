@@ -22,5 +22,10 @@
   "showDescriptions": false,
   "showStars": true,
   "showLanguage": true,
+  "cacheTtlSeconds": 3600,
+  "languageOverrides": {
+    "gotenberg/awesome-gotenberg": "Markdown",
+    "offa/android-foss": "Markdown"
+  },
   "maxPRLinks": 0
 }

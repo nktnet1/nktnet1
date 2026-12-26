@@ -72,7 +72,7 @@ APIs and `util.styleText`, with Commander and Valibot.
    Preview Markdown is written to stdout, so it can be redirected
    without including progress messages. With `--write`, the installed Biome
    formatter processes the generated README before it is written atomically.
-   No formatting or file changes occur in preview mode.
+   Preview mode does not format or edit the README, but it can populate the local cache.
 
    Commit and push the files to your profile repository.
 
@@ -95,6 +95,8 @@ defaults shown below. The names in the lists are examples. The checked-in
   "showDescriptions": false,
   "showStars": true,
   "showLanguage": false,
+  "cacheTtlSeconds": 3600,
+  "languageOverrides": { "example-org/docs": "Markdown" },
   "maxPRLinks": 0
 }
 ```
@@ -112,6 +114,8 @@ defaults shown below. The names in the lists are examples. The checked-in
 | `showDescriptions`          | Include an optional description column (default `false`).                                                                             |
 | `showStars`                 | Include live Shields.io star badges (default `true`).                                                                                 |
 | `showLanguage`              | Include Shields.io primary-language name badges (default `false`, enabled in the profile configuration).                              |
+| `cacheTtlSeconds`           | Cache lifetime in seconds (default `3600`). Set to `0` to disable reads and writes.                                                   |
+| `languageOverrides`         | Map of canonical `owner/repo` names to explicit display labels, matched case-insensitively (default `{}`).                            |
 | `maxPRLinks`                | Integer from 0 to 100, default `0`. Positive values add a column of individual PR links, highest numbers first.                       |
 
 The profile configuration uses a 100-star minimum, with exceptions for
@@ -149,10 +153,12 @@ used during generation for ordering and filtering. The scheduled workflow still
 updates those, the list of repositories and the merged PR counts.
 [Shields.io static badges](https://shields.io/docs/static-badges) display the
 primary language name rather than its percentage of repository code. A repository
-with no detected primary language has an empty cell. The language field comes
-from metadata already fetched by the CLI, so this adds no API requests during
-generation. Language names refresh on generation, while star badges update
-independently. The language badge describes the repository, not necessarily the
+with no detected primary language has an empty cell unless explicitly labelled
+in `languageOverrides`. The profile uses `Markdown` for `gotenberg/awesome-gotenberg`
+and `offa/android-foss`, whose main content is Markdown. Overrides are display
+labels, not GitHub-detected languages. The language field comes from metadata
+already fetched by the CLI, so this adds no API requests during generation.
+Language names refresh on generation, while star badges update independently. The language badge describes the repository, not necessarily the
 language of the contributed PRs.
 
 ```markdown
@@ -170,6 +176,31 @@ pnpm contributions validate --config custom.json --readme PROFILE.md
 pnpm contributions generate -c custom.json -r PROFILE.md --write
 pnpm contributions --help
 ```
+
+## Local cache
+
+Successful, complete PR searches and public repository metadata are cached in
+`.cache/github-contributions/` next to the configuration file. Entries expire
+individually after `cacheTtlSeconds` (one hour by default). Repeated previews,
+README generation and pre-commit hooks reuse fresh entries, so adjusting filters,
+sorting or language labels does not require fetching the same data again.
+Progress logs identify cache hits and their age. The cache is ignored by Git.
+Tokens are not stored in the cache, and entries are scoped to the credential
+and query or repository. Invalid or expired entries are fetched again. Failed
+requests are not cached, non-public metadata is not saved, and writes are atomic.
+If the cache cannot be written, the generator logs a warning and continues.
+Cached visibility, star counts and PRs are snapshots, so they can lag changes
+until expiry. Star badges are unaffected and still refresh independently.
+
+```sh
+pnpm contributions generate --refresh
+pnpm contributions generate --write --refresh
+```
+
+`--refresh` bypasses cache reads and replaces entries on successful fetches.
+Set `cacheTtlSeconds` to `0` to disable caching entirely, or delete the local
+cache directory to discard saved entries. The scheduled workflow uses
+`--refresh` to request current data.
 
 ## Automatic updates
 
@@ -208,8 +239,8 @@ The pre-commit hook regenerates and formats `README.md`, streams progress,
 runs Biome and (when TypeScript files are staged) TypeScript checks, then stages
 `README.md` automatically, even if it was not originally staged. The steps run
 in order and a failure stops the commit before the automatic staging step.
-Every local commit with the hook enabled requires GitHub API access. Keep the
-README free of unrelated unstaged edits because the hook stages the whole file.
+The hook reuses fresh cached data when available and requires GitHub API access
+when entries are absent or expired. Keep the README free of unrelated unstaged edits because the hook stages the whole file.
 Tests use mocked HTTP responses and temporary directories and do not require
 tokens or live GitHub access.
 
@@ -221,9 +252,9 @@ tokens or live GitHub access.
   Contributions via direct commits, reviews, issues, unmerged PRs and private
   repositories are intentionally not included. Your forks and personal
   repositories are excluded by owner; exclude your organisations explicitly.
-- Fetches all search pages and metadata, using 100 results per search page and
-  one metadata request per distinct, non-excluded repository name. Requests are
-  deliberately sequential, following [GitHub's REST API best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#avoid-concurrent-requests)
+- On a cache miss, fetches all search pages and metadata, using 100 results per
+  search page and one metadata request per distinct, non-excluded repository name.
+  Requests are deliberately sequential, following [GitHub's REST API best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#avoid-concurrent-requests)
   to reduce secondary rate-limit risk. Local configuration and README reads run
   concurrently. Each HTTP request has a 30-second timeout.
 - GitHub Search has a 1,000-result limit;

@@ -142,7 +142,7 @@ export const collect = async (
       elapsedMs,
       canonicalName: repository.full_name,
       stars: repository.stargazers_count,
-      language: repository.language,
+      language: languageFor(config, repository),
       mergedPRs: numbers.length,
       score: weightedScore(item),
       decision:
@@ -195,6 +195,11 @@ const plain = (text: string) =>
     );
 const formatCount = new Intl.NumberFormat("en-US");
 
+const languageFor = (config: Config, repository: Repository) =>
+  Object.entries(config.languageOverrides).find(
+    ([name]) => name.toLowerCase() === repository.full_name.toLowerCase(),
+  )?.[1] ?? repository.language;
+
 export const render = (config: Config, items: Contribution[]): string => {
   if (items.length === 0) {
     return "*No matching public merged pull requests.*";
@@ -233,7 +238,7 @@ export const render = (config: Config, items: Contribution[]): string => {
       );
     }
     if (config.showLanguage) {
-      const language = repository.language;
+      const language = languageFor(config, repository);
       cells.push(
         language === null
           ? ""

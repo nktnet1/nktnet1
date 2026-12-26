@@ -32,7 +32,7 @@ jobs:
         env:
           LEFTHOOK: "0"
       - run: pnpm verify
-      - run: pnpm contributions generate --write
+      - run: pnpm contributions generate --write --refresh
         env:
           GH_TOKEN: ${{ secrets.CONTRIBUTIONS_TOKEN || github.token }}
       - name: Commit changed README

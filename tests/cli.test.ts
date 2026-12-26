@@ -140,6 +140,56 @@ describe("CLI", () => {
     expect(logs(io)).toContain("lang: TypeScript");
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
+  it("reuses the local cache, refreshes on demand and applies language overrides without network access", async () => {
+    const io = output();
+    const env = { GH_TOKEN: "token" };
+    await writeFile(
+      configPath,
+      JSON.stringify({ username: "nktnet1", showLanguage: true }),
+    );
+    expect(await run(args("generate"), env, fetchFixture(), io)).toBe(0);
+    await writeFile(
+      configPath,
+      JSON.stringify({
+        username: "nktnet1",
+        showLanguage: true,
+        languageOverrides: { "OTHER/EXAMPLE": "Markdown" },
+      }),
+    );
+    const offline = vi.fn<typeof fetch>();
+    const cachedIo = output();
+    expect(await run(args("generate"), env, offline, cachedIo)).toBe(0);
+    expect(offline).not.toHaveBeenCalled();
+    expect(logs(cachedIo)).toMatch(
+      /\[cache\] \(\d+\.\d{2}s old\) merged PR search/,
+    );
+    expect(logs(cachedIo)).toMatch(
+      /other\/example \[cache\] \(\d+\.\d{2}s old\)/,
+    );
+    expect(logs(cachedIo)).toContain("lang: Markdown");
+    expect(cachedIo.out.mock.calls.flat().join("")).toContain(
+      "message=Markdown",
+    );
+    expect(await readFile(readmePath, "utf8")).toBe(original);
+    const refreshed = fetchFixture();
+    expect(
+      await run(args("generate", "--refresh"), env, refreshed, output()),
+    ).toBe(0);
+    expect(refreshed).toHaveBeenCalledTimes(2);
+    const uncached = fetchFixture();
+    await writeFile(
+      configPath,
+      JSON.stringify({ username: "nktnet1", cacheTtlSeconds: 0 }),
+    );
+    expect(await run(args("generate"), env, uncached, output())).toBe(0);
+    expect(uncached).toHaveBeenCalledTimes(2);
+  });
+  it("warns without failing generation when the local cache cannot be written", async () => {
+    await writeFile(join(directory, ".cache"), "not a directory");
+    const io = output();
+    expect(await run(args("generate"), {}, fetchFixture(), io)).toBe(0);
+    expect(logs(io)).toContain("Warning: could not write local cache");
+  });
   it("logs search and repository progress before the next request and keeps stdout clean", async () => {
     const io = output();
     const fetcher = vi
