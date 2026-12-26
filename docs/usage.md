@@ -1,6 +1,6 @@
 # GitHub profile contributions
 
-Generate a native Markdown list of public external repositories where you have
+Generate a compact Markdown table of public external repositories where you have
 at least one merged pull request. The default configuration is for `nktnet1`.
 The generator is a small TypeScript CLI using native Node.js `fetch`, filesystem
 APIs and `util.styleText`, with Commander and Valibot.
@@ -14,9 +14,9 @@ APIs and `util.styleText`, with Commander and Valibot.
    profile README, keep it and add the following block rather than replacing it:
 
    ```markdown
-   ## Open Source Contributions
+   <!-- Open source contributions are generated automatically. See docs/usage.md for configuration. -->
 
-   Merged pull requests to public repositories owned by others.
+   ## Open Source Contributions
 
    <!-- contributions:start -->
    *Not generated yet.*
@@ -24,7 +24,7 @@ APIs and `util.styleText`, with Commander and Valibot.
    ```
 
    Each marker must be on its own line and occur exactly once. Everything outside
-   those markers is preserved.
+   those markers is preserved. The HTML comment is hidden on the rendered profile.
 3. Use Node.js 26 (see `.nvmrc`) and pnpm 12.30.1 (see `packageManager`). For example,
    with nvm and npm already installed:
 
@@ -74,38 +74,45 @@ defaults shown below. The names in the lists are examples. The checked-in
   "includeRepositories": ["example-org/docs"],
   "minimumMergedPRs": 1,
   "sortBy": "stars",
-  "showDescriptions": true,
+  "showDescriptions": false,
   "showStars": true,
-  "maxPRLinks": 5
+  "maxPRLinks": 0
 }
 ```
 
-| Key                   | Meaning                                                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `username`            | GitHub login whose merged PRs are searched; repositories it owns are always excluded.                                                                  |
-| `excludeRepositories` | Exact `owner/repo` names to exclude, case-insensitive.                                                                                                 |
-| `excludeOwners`       | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown.                  |
-| `minimumStars`        | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                                         |
-| `includeRepositories` | Case-insensitive exact `owner/repo` names exempt from the star threshold only, such as official companion repositories.                                |
-| `minimumMergedPRs`    | Positive integer; repositories below this count are omitted.                                                                                           |
-| `sortBy`              | `stars`, `contributions`, or `name`. The first two sort descending, with alphabetical tie-breaks.                                                      |
-| `showDescriptions`    | Include the repository's public description.                                                                                                           |
-| `showStars`           | Include the current star count.                                                                                                                        |
-| `maxPRLinks`          | Integer from 0 to 100; max individual PR links per repository, with highest PR numbers first. The linked total always opens the full merged-PR search. |
+| Key                   | Meaning                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `username`            | GitHub login whose merged PRs are searched; repositories it owns are always excluded.                                                 |
+| `excludeRepositories` | Exact `owner/repo` names to exclude, case-insensitive.                                                                                |
+| `excludeOwners`       | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown. |
+| `minimumStars`        | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                        |
+| `includeRepositories` | Case-insensitive exact `owner/repo` names exempt from the star threshold only, such as official companion repositories.               |
+| `minimumMergedPRs`    | Positive integer; repositories below this count are omitted.                                                                          |
+| `sortBy`              | `stars`, `contributions`, or `name`. The first two sort descending, with alphabetical tie-breaks.                                     |
+| `showDescriptions`    | Include an optional description column (default `false`).                                                                             |
+| `showStars`           | Include a star count column (default `true`).                                                                                         |
+| `maxPRLinks`          | Integer from 0 to 100, default `0`. Positive values add a column of individual PR links, highest numbers first.                       |
 
 The profile configuration uses a 100-star minimum, with exceptions for
 `Dokploy/website`, `gotenberg/gotenberg.dev`, `xabd/PrivacyScanner` and
 `arduoi/extensions`. Explicit repository and owner exclusions are permanent until
-removed from the config. Star exceptions cannot
+removed from the config. Low-star repositories need no explicit exclusion unless
+they should stay hidden even after reaching the threshold. Star exceptions cannot
 override ownership, visibility, explicit exclusions or `minimumMergedPRs`.
 Use canonical repository names (after any GitHub rename) for star exceptions.
 Self-promotional PRs are curated via repository exclusions. The generator does
-not attempt to infer ownership of projects mentioned within PRs.
+not attempt to infer ownership of projects mentioned within PRs. Small test and
+bug-report repositories are left to the star threshold rather than listed
+individually.
 
-Each project is rendered as a Markdown bullet like this (illustration only):
+By default, only the repository link, linked merged PR count and star count are
+shown. The linked PR count opens the full merged-PR search. The public profile
+contains no visible generator setup text.
 
 ```markdown
-- **[owner/project](https://github.com/owner/project)** — A useful tool ([2 merged PRs](https://github.com/owner/project/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) · 1,234 stars · [#9](https://github.com/owner/project/pull/9), [#4](https://github.com/owner/project/pull/4))
+| Repository                                        |                                                                         Merged PRs | Stars |
+| :------------------------------------------------ | ---------------------------------------------------------------------------------: | ----: |
+| [owner/project](https://github.com/owner/project) | [2](https://github.com/owner/project/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | 1,234 |
 ```
 
 The CLI accepts alternative file paths:

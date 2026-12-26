@@ -3,13 +3,9 @@
   "excludeRepositories": [
     "offa/android-foss",
     "gotenberg/awesome-gotenberg",
-    "adaluong/cs1511_21t2",
-    "chamhayden/middleware-http-errors",
-    "Cupertinum/curl-rust",
-    "gianklug/wearewaylandnow",
-    "MaddyGuthridge/best-test-request"
+    "gianklug/wearewaylandnow"
   ],
-  "excludeOwners": ["nktnet-bug-report"],
+  "excludeOwners": [],
   "minimumStars": 100,
   "includeRepositories": [
     "Dokploy/website",
@@ -19,7 +15,7 @@
   ],
   "minimumMergedPRs": 1,
   "sortBy": "stars",
-  "showDescriptions": true,
+  "showDescriptions": false,
   "showStars": true,
-  "maxPRLinks": 5
+  "maxPRLinks": 0
 }

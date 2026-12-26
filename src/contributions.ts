@@ -95,30 +95,45 @@ export const render = (config: Config, items: Contribution[]): string => {
   if (items.length === 0) {
     return "*No matching public merged pull requests.*";
   }
-  return items
-    .map(({ repository, numbers }) => {
-      const url = `https://github.com/${repository.full_name}`;
-      const parts = [`**[${plain(repository.full_name)}](${url})**`];
-      if (config.showDescriptions && repository.description?.trim()) {
-        parts.push(plain(repository.description));
-      }
-      const count = `${formatCount.format(numbers.length)} merged ${numbers.length === 1 ? "PR" : "PRs"}`;
-      const query = new URLSearchParams({
-        q: `is:pr is:merged author:${config.username}`,
-      });
-      const details = [`[${count}](${url}/pulls?${query})`];
-      if (config.showStars) {
-        details.push(
-          `${formatCount.format(repository.stargazers_count)} stars`,
-        );
-      }
-      const links = numbers
-        .slice(0, config.maxPRLinks)
-        .map((number) => `[#${number}](${url}/pull/${number})`);
-      if (links.length > 0) {
-        details.push(links.join(", "));
-      }
-      return `- ${parts.join(" — ")} (${details.join(" · ")})`;
-    })
-    .join("\n");
+  const headings = ["Repository", "Merged PRs"];
+  const alignment = [":---", "---:"];
+  if (config.showStars) {
+    headings.push("Stars");
+    alignment.push("---:");
+  }
+  if (config.showDescriptions) {
+    headings.push("Description");
+    alignment.push(":---");
+  }
+  if (config.maxPRLinks > 0) {
+    headings.push("Pull requests");
+    alignment.push(":---");
+  }
+  const row = (cells: string[]) => `| ${cells.join(" | ")} |`;
+  const rows = items.map(({ repository, numbers }) => {
+    const url = `https://github.com/${repository.full_name}`;
+    const query = new URLSearchParams({
+      q: `is:pr is:merged author:${config.username}`,
+    });
+    const cells = [
+      `[${plain(repository.full_name)}](${url})`,
+      `[${formatCount.format(numbers.length)}](${url}/pulls?${query})`,
+    ];
+    if (config.showStars) {
+      cells.push(formatCount.format(repository.stargazers_count));
+    }
+    if (config.showDescriptions) {
+      cells.push(plain(repository.description ?? ""));
+    }
+    if (config.maxPRLinks > 0) {
+      cells.push(
+        numbers
+          .slice(0, config.maxPRLinks)
+          .map((number) => `[#${number}](${url}/pull/${number})`)
+          .join(", "),
+      );
+    }
+    return row(cells);
+  });
+  return [row(headings), row(alignment), ...rows].join("\n");
 };

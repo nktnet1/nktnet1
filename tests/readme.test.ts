@@ -74,9 +74,9 @@ describe("configuration", () => {
       includeRepositories: [],
       minimumMergedPRs: 1,
       sortBy: "stars",
-      showDescriptions: true,
+      showDescriptions: false,
       showStars: true,
-      maxPRLinks: 5,
+      maxPRLinks: 0,
     });
   });
   it.each([

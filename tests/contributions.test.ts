@@ -184,57 +184,60 @@ describe("star filter configuration", () => {
 });
 
 describe("render", () => {
-  it("renders linked repository, PR search, limited individual links, escaped descriptions and stars", () => {
-    const result = render(config({ maxPRLinks: 1 }), [
+  it("renders a compact table by default, with linked repository and merged PR count", () => {
+    const result = render(config(), [
       {
         repository: repository("other/a_b", 1234, {
-          description:
-            "Useful [link](https://evil.example)\n<!-- contributions:end -->",
+          description: "Hidden description",
         }),
         numbers: [3, 2],
       },
+      { repository: repository("other/repo"), numbers: [1] },
     ]);
-    expect(result).toContain(
-      "**[other/a&#95;b](https://github.com/other/a_b)**",
+    expect(result).toBe(
+      [
+        "| Repository | Merged PRs | Stars |",
+        "| :--- | ---: | ---: |",
+        "| [other/a&#95;b](https://github.com/other/a_b) | [2](https://github.com/other/a_b/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | 1,234 |",
+        "| [other/repo](https://github.com/other/repo) | [1](https://github.com/other/repo/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | 0 |",
+      ].join("\n"),
     );
-    expect(result).toContain(
-      "[2 merged PRs](https://github.com/other/a_b/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1)",
+  });
+
+  it("supports optional descriptions and individual PR links while escaping table and marker syntax", () => {
+    const result = render(config({ showDescriptions: true, maxPRLinks: 1 }), [
+      {
+        repository: repository("other/repo", 1234, {
+          description:
+            "Useful | [link](https://evil.example)\n<!-- contributions:end -->",
+        }),
+        numbers: [3, 2],
+      },
+      { repository: repository("other/no-desc"), numbers: [1] },
+    ]);
+    expect(result.split("\n")[0]).toBe(
+      "| Repository | Merged PRs | Stars | Description | Pull requests |",
     );
-    expect(result).toContain("1,234 stars");
-    expect(result).toContain("[#3](https://github.com/other/a_b/pull/3)");
+    expect(result).toContain("Useful &#124; &#91;link&#93;");
+    expect(result).toContain("[#3](https://github.com/other/repo/pull/3)");
     expect(result).not.toContain("/pull/2");
     expect(result).not.toContain("<!-- contributions:end -->");
     expect(result).not.toContain("[link]");
-    expect(result.split("\n")).toHaveLength(1);
+    expect(result.split("\n")).toHaveLength(4);
+    expect(result).toContain("| 0 |  | [#1]");
   });
 
-  it("supports hiding descriptions, stars and individual PR links", () => {
-    const result = render(
-      config({ showDescriptions: false, showStars: false, maxPRLinks: 0 }),
-      [
-        {
-          repository: repository("other/repo", 50, {
-            description: "Hidden description",
-          }),
-          numbers: [1],
-        },
-      ],
-    );
-    expect(result).toContain("1 merged PR]");
-    expect(result).not.toContain("Hidden description");
-    expect(result).not.toContain("stars");
-    expect(result).not.toContain("/pull/1");
-  });
-
-  it("omits empty descriptions and reports an empty result", () => {
-    const result = render(config(), [
-      {
-        repository: repository("other/repo", 0, { description: "  " }),
-        numbers: [1],
-      },
-      { repository: repository("other/no-desc"), numbers: [2] },
+  it("supports hiding stars and renders an empty result", () => {
+    const result = render(config({ showStars: false }), [
+      { repository: repository("other/repo"), numbers: [1] },
     ]);
-    expect(result).not.toContain(" — ");
+    expect(result).toBe(
+      [
+        "| Repository | Merged PRs |",
+        "| :--- | ---: |",
+        "| [other/repo](https://github.com/other/repo) | [1](https://github.com/other/repo/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) |",
+      ].join("\n"),
+    );
     expect(render(config(), [])).toBe(
       "*No matching public merged pull requests.*",
     );
