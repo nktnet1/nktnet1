@@ -9,17 +9,21 @@ permissions:
   contents: write
 
 concurrency:
-  group: profile-contributions
+  group: profile-contributions-${{ github.ref }}
+  queue: max
   cancel-in-progress: false
 
 jobs:
   update:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
       - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc

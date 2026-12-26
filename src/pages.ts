@@ -58,6 +58,8 @@ export const enhanceContributions = (document: Document) => {
   controls.append(searchLabel, sortLabel, status);
   table.before(controls);
   table.classList.add("contribution-table");
+  table.setAttribute("tabindex", "0");
+  table.setAttribute("aria-label", "Open source contributions");
   const apply = () => {
     const query = search.value.trim().toLowerCase();
     const ordered = [...rows].sort((a, b) => {

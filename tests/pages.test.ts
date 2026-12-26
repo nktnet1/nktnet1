@@ -50,6 +50,7 @@ const tableFixture = (
     tBodies: hasBody ? [body] : [],
     before: vi.fn<(controls: Element) => void>(),
     classList: { add: vi.fn() },
+    setAttribute: vi.fn(),
   };
   const document = {
     querySelectorAll: () => [table],
@@ -84,6 +85,11 @@ describe("Pages contribution table", () => {
     );
     enhanceContributions(document);
     expect(table.classList.add).toHaveBeenCalledWith("contribution-table");
+    expect(table.setAttribute).toHaveBeenCalledWith("tabindex", "0");
+    expect(table.setAttribute).toHaveBeenCalledWith(
+      "aria-label",
+      "Open source contributions",
+    );
     const controls = table.before.mock.calls[0][0];
     const [searchLabel, sortLabel, status] = controls.children;
     const [search] = searchLabel.children;

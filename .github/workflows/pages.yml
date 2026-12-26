@@ -15,7 +15,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: github-pages
+  group: github-pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -37,12 +37,12 @@ jobs:
           node-version-file: .nvmrc
       - name: Prepare Pages source
         run: |
-          mkdir -p _pages-source/assets
+          mkdir -p _pages-source/assets _pages-source/_includes
+          cp pages/head-custom.html _pages-source/_includes/head-custom.html
           cp pages/contributions.css _pages-source/assets/
           node --input-type=module -e 'import { readFileSync, writeFileSync } from "node:fs"; import { stripTypeScriptTypes } from "node:module"; writeFileSync("_pages-source/assets/contributions.js", stripTypeScriptTypes(readFileSync("src/pages.ts", "utf8")));'
           printf '%s\n' '---' 'layout: default' 'title: nktnet1' '---' '' > _pages-source/index.md
           cat README.md >> _pages-source/index.md
-          cat pages/enhance.html >> _pages-source/index.md
           printf '%s\n' 'theme: jekyll-theme-primer' 'title: nktnet1' > _pages-source/_config.yml
       - name: Build with Jekyll
         uses: actions/jekyll-build-pages@v1.0.13

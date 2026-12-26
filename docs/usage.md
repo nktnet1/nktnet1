@@ -229,9 +229,14 @@ GitHub's search before relying on automatic updates.
 The repository must allow GitHub Actions and allow the workflow's
 `contents: write` permission. Branch protection or organisation policies may
 prevent direct pushes; if so, review the workflow or use manual updates. The
-workflow will report a failure rather than force-push.
+workflow will report a failure rather than force-push. Refreshes are restricted
+to `main`, run sequentially and queue pending requests rather than cancel them.
+Each queued refresh checks out the latest `main` before generating to avoid
+starting from an outdated workflow event commit. If a normal push races with
+a refresh, Git rejects the non-fast-forward update.
 
-Separate CI runs on pushes and pull requests with read-only permissions. Dependabot
+Separate CI runs on pushes and pull requests with read-only permissions,
+cancelling outdated runs for the same ref. Dependabot
 checks npm dependencies and GitHub Actions weekly.
 
 ## GitHub Pages
@@ -245,7 +250,11 @@ primary languages, a visible-result count and sorting by repository, merged PR
 count or primary language. The default order preserves the generated ranking.
 Sorting and filtering are local browser operations. Star badges stay dynamic and
 are not sortable without requesting extra data. Without JavaScript the full
-original table remains visible.
+original table remains visible. The Pages stylesheet adapts to the system light
+or dark colour scheme and stacks full-width controls on narrow screens. The
+table wraps repository names and scrolls within its own area if necessary,
+without requiring horizontal page scrolling. Keyboard users can focus the
+table when JavaScript is enabled. The theme loads in the page head.
 
 To enable deployment, open the repository's [Pages settings](https://github.com/nktnet1/nktnet1/settings/pages)
 and choose **GitHub Actions** as the build and deployment source. Run the Pages
@@ -259,7 +268,10 @@ the same deployment workflow only after it successfully commits and pushes a
 changed README. Unchanged refreshes skip deployment. This explicit workflow call
 covers automated README commits made with `GITHUB_TOKEN`, which do not trigger
 a separate push workflow. Deployment uses the built-in token and does not
-require another secret or a `gh-pages` branch.
+require another secret or a `gh-pages` branch. Deployments are serialised
+separately from refreshes, with the newest pending deployment replacing any
+older pending deployment. Each build checks out the latest `main`, so queued
+deployments use current profile content.
 
 ## Development
 
