@@ -594,7 +594,7 @@ describe("render", () => {
     ];
     const table = [
       "<details>",
-      "<summary>Issues and discussions</summary>",
+      "<summary>Issues and discussions (2 issues, 1 discussion)</summary>",
       "",
       "| Repository | Issues | Discussions |",
       "| :--- | ---: | ---: |",
@@ -608,6 +608,20 @@ describe("render", () => {
     expect(render(settings, items, [])).toBe(prOnly);
     expect(render(settings, [], activity)).toBe(
       `*No matching public merged pull requests.*\n\n${table}`,
+    );
+    expect(
+      render(settings, items, [
+        { name: "other/repo", issues: [1], discussions: [2, 3] },
+      ]),
+    ).toContain(
+      "<summary>Issues and discussions (1 issue, 2 discussions)</summary>",
+    );
+    expect(
+      render(settings, items, [
+        { name: "other/repo", issues: [], discussions: [1] },
+      ]),
+    ).toContain(
+      "<summary>Issues and discussions (0 issues, 1 discussion)</summary>",
     );
   });
 

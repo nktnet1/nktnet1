@@ -706,7 +706,7 @@ describe("Static contribution site", () => {
   });
 });
 
-describe("Other activity view", () => {
+describe("Unified contribution table", () => {
   const withActivity: Profile = {
     ...profile,
     activity: [
@@ -715,12 +715,24 @@ describe("Other activity view", () => {
       { name: "other/discussion-only", issues: [], discussions: [9] },
     ],
   };
-  it("keeps the PR dashboard as default and switches to separate searchable totals and item links", async () => {
+  const filter = (name: string) =>
+    page
+      .getByRole("group", { name: "Contribution types" })
+      .getByRole("button", { name, exact: true });
+  const column = (name: string) =>
+    page.getByRole("columnheader", { name, exact: true }).getByRole("button");
+  it("shows all contribution counts in one table, with independent PR-first filters", async () => {
     await render(
       <NuqsTestingAdapter hasMemory>
         <App profile={withActivity} />
       </NuqsTestingAdapter>,
     );
+    const prs = filter("Pull requests");
+    const issues = filter("Issues");
+    const discussions = filter("Discussions");
+    await expect.element(prs).toHaveAttribute("aria-pressed", "true");
+    await expect.element(issues).toHaveAttribute("aria-pressed", "false");
+    await expect.element(discussions).toHaveAttribute("aria-pressed", "false");
     await expect
       .element(
         page.getByText("36 pull requests across 4 public repositories.", {
@@ -728,37 +740,13 @@ describe("Other activity view", () => {
         }),
       )
       .toBeVisible();
+    expect(document.querySelectorAll("main table")).toHaveLength(1);
+    for (const header of ["Pull Requests", "Issues", "Discussions"]) {
+      await expect.element(column(header)).toBeVisible();
+    }
     await expect
-      .element(page.getByRole("columnheader", { name: "Issues" }))
-      .not.toBeInTheDocument();
-    await expect
-      .element(page.getByRole("tab", { name: "Pull requests" }))
-      .toHaveAttribute("aria-selected", "true");
-    await userEvent.click(page.getByRole("tab", { name: "Other activity" }));
-    await expect
-      .element(page.getByRole("tab", { name: "Other activity" }))
-      .toHaveAttribute("aria-selected", "true");
-    await expect
-      .element(page.getByRole("tabpanel", { name: "Other activity" }))
-      .toBeVisible();
-    await expect
-      .element(page.getByRole("heading", { name: "Other Activity" }))
-      .toBeVisible();
-    await expect
-      .element(page.getByRole("columnheader", { name: "Pull Requests" }))
-      .not.toBeInTheDocument();
-    await expect
-      .element(page.getByText("Issues opened", { exact: true }))
-      .toBeVisible();
-    await expect
-      .element(page.getByText("Discussions started", { exact: true }))
-      .toBeVisible();
-    await expect
-      .element(page.getByRole("link", { name: "other/issue-only" }))
-      .toBeVisible();
-    await expect
-      .element(page.getByRole("link", { name: "other/discussion-only" }))
-      .toBeVisible();
+      .poll(names)
+      .toEqual(["owner/beta", "other/alpha", "owner/none", "owner/zeta"]);
     await userEvent.click(page.getByLabelText("View issues in owner/beta (2)"));
     await expect
       .element(page.getByRole("link", { name: "#12" }))
@@ -769,87 +757,196 @@ describe("Other activity view", () => {
     await expect
       .element(page.getByRole("link", { name: "#3" }))
       .toHaveAttribute("href", "https://github.com/owner/beta/discussions/3");
-    await userEvent.fill(
-      page.getByRole("searchbox", { name: "Search other activity" }),
-      "MISSING",
-    );
+    await issues.click();
+    await expect
+      .poll(names)
+      .toEqual([
+        "owner/beta",
+        "other/alpha",
+        "owner/none",
+        "owner/zeta",
+        "other/issue-only",
+      ]);
+    await discussions.click();
+    await expect
+      .poll(names)
+      .toEqual([
+        "owner/beta",
+        "other/alpha",
+        "owner/none",
+        "owner/zeta",
+        "other/issue-only",
+        "other/discussion-only",
+      ]);
+    const activityRow = page
+      .getByRole("row")
+      .filter({ has: page.getByRole("link", { name: "other/issue-only" }) });
+    await expect
+      .element(activityRow.getByText("0", { exact: true }).first())
+      .toBeVisible();
+    await expect
+      .element(activityRow.getByText("—", { exact: true }))
+      .toBeVisible();
+    await prs.click();
+    await expect
+      .poll(names)
+      .toEqual(["owner/beta", "other/issue-only", "other/discussion-only"]);
+    await expect
+      .element(page.getByRole("status"))
+      .toHaveTextContent("3 of 6 repositories");
+    await issues.click();
+    await expect.poll(names).toEqual(["owner/beta", "other/discussion-only"]);
+    await discussions.click();
     await expect
       .element(page.getByText("No matching repositories."))
       .toBeVisible();
-    await userEvent.fill(
-      page.getByRole("searchbox", { name: "Search other activity" }),
-      "ISSUE-ONLY",
-    );
+    await prs.click();
     await expect
-      .element(page.getByRole("link", { name: "other/issue-only" }))
-      .toBeVisible();
-    await expect
-      .element(page.getByRole("link", { name: "owner/beta" }))
-      .not.toBeInTheDocument();
-    await userEvent.click(page.getByRole("tab", { name: "Pull requests" }));
-    await expect
-      .element(
-        page.getByText("36 pull requests across 4 public repositories.", {
-          exact: true,
-        }),
-      )
-      .toBeVisible();
+      .poll(names)
+      .toEqual(["owner/beta", "other/alpha", "owner/none", "owner/zeta"]);
+    await expect.element(page.getByRole("status")).toBeEmptyDOMElement();
   });
-  it("supports keyboard navigation and preserves the PR query when switching tabs", async () => {
+  it("sorts activity counts numerically and retains the same search, language, and URL controls", async () => {
     const onUrlUpdate = vi.fn();
     await render(
       <NuqsTestingAdapter
         hasMemory
-        searchParams="?q=database"
+        searchParams="?types=prs,issues,discussions"
         onUrlUpdate={onUrlUpdate}
       >
         <App profile={withActivity} />
       </NuqsTestingAdapter>,
     );
-    const prTab = page.getByRole("tab", { name: "Pull requests" });
-    const activityTab = page.getByRole("tab", { name: "Other activity" });
-    await prTab.click();
-    await userEvent.keyboard("{ArrowRight}");
-    await expect.element(activityTab).toHaveAttribute("aria-selected", "true");
+    await column("Issues").click();
     await expect
-      .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.get("view"))
-      .toBe("activity");
-    await userEvent.keyboard("{ArrowLeft}");
-    await expect.element(prTab).toHaveAttribute("aria-selected", "true");
+      .poll(names)
+      .toEqual([
+        "other/alpha",
+        "owner/none",
+        "owner/zeta",
+        "other/discussion-only",
+        "other/issue-only",
+        "owner/beta",
+      ]);
+    await column("Issues").click();
     await expect
-      .element(page.getByRole("searchbox", { name: "Search", exact: true }))
-      .toHaveValue("database");
+      .poll(names)
+      .toEqual([
+        "owner/beta",
+        "other/issue-only",
+        "other/alpha",
+        "owner/none",
+        "owner/zeta",
+        "other/discussion-only",
+      ]);
+    await column("Discussions").click();
+    await expect
+      .poll(names)
+      .toEqual([
+        "other/alpha",
+        "owner/none",
+        "owner/zeta",
+        "other/issue-only",
+        "owner/beta",
+        "other/discussion-only",
+      ]);
+    await column("Discussions").click();
+    await expect
+      .poll(names)
+      .toEqual([
+        "owner/beta",
+        "other/discussion-only",
+        "other/alpha",
+        "owner/none",
+        "owner/zeta",
+        "other/issue-only",
+      ]);
+    await column("Discussions").click();
+    await page.getByRole("searchbox").fill("issue-only");
+    await expect.poll(names).toEqual(["other/issue-only"]);
+    await filter("Issues").click();
+    await expect
+      .element(page.getByText("No matching repositories."))
+      .toBeVisible();
+    await expect
+      .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.get("types"))
+      .toBe("prs,discussions");
+    await expect.element(page.getByRole("searchbox")).toHaveValue("issue-only");
+    await filter("Issues").click();
+    await expect.poll(names).toEqual(["other/issue-only"]);
+    await page.getByRole("searchbox").fill("");
+    await page.getByRole("button", { name: "Languages" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "TypeScript" }).click();
+    await expect.poll(names).toEqual(["owner/beta", "owner/zeta"]);
+  });
+  it("honours legacy activity links, keyboard toggles, and the explicit empty selection", async () => {
+    const onUrlUpdate = vi.fn();
+    const view = await render(
+      <NuqsTestingAdapter
+        hasMemory
+        searchParams="?view=activity"
+        onUrlUpdate={onUrlUpdate}
+      >
+        <App profile={withActivity} />
+      </NuqsTestingAdapter>,
+    );
+    await expect
+      .element(filter("Pull requests"))
+      .toHaveAttribute("aria-pressed", "false");
+    await expect
+      .element(filter("Issues"))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(names)
+      .toEqual(["owner/beta", "other/issue-only", "other/discussion-only"]);
+    await filter("Issues").click();
+    await userEvent.keyboard("{Space}");
+    await expect
+      .element(filter("Issues"))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.get("types"))
+      .toBe("issues,discussions");
     await expect
       .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.get("view"))
       .toBeNull();
+    await view.unmount();
+    await render(
+      <NuqsTestingAdapter searchParams="?types=none">
+        <App profile={withActivity} />
+      </NuqsTestingAdapter>,
+    );
+    await expect
+      .element(page.getByText("No matching repositories."))
+      .toBeVisible();
+    await expect
+      .element(filter("Pull requests"))
+      .toHaveAttribute("aria-pressed", "false");
   });
-  it("deep links to empty activity and hides the switch for older snapshots", async () => {
+  it("handles empty activity and keeps legacy snapshots PR-only", async () => {
     const empty = await render(
-      <NuqsTestingAdapter searchParams="?view=activity">
+      <NuqsTestingAdapter searchParams="?types=issues">
         <App profile={{ ...profile, activity: [] }} />
       </NuqsTestingAdapter>,
     );
     await expect
-      .element(page.getByText("No other activity found."))
+      .element(page.getByText("No matching repositories."))
       .toBeVisible();
-    await expect
-      .element(page.getByRole("tab", { name: "Other activity" }))
-      .toHaveAttribute("aria-selected", "true");
+    await expect.element(column("Issues")).toBeVisible();
     await empty.unmount();
     await render(
-      <NuqsTestingAdapter searchParams="?view=activity">
+      <NuqsTestingAdapter searchParams="?view=activity&types=issues&sort=issues&order=desc">
         <App profile={profile} />
       </NuqsTestingAdapter>,
     );
     await expect
-      .element(
-        page.getByRole("heading", {
-          name: "External Open Source Contributions",
-        }),
-      )
-      .toBeVisible();
-    await expect
-      .element(page.getByRole("tablist", { name: "Contribution views" }))
+      .element(page.getByRole("group", { name: "Contribution types" }))
       .not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("columnheader", { name: "Issues" }))
+      .not.toBeInTheDocument();
+    await expect
+      .poll(names)
+      .toEqual(["owner/beta", "other/alpha", "owner/none", "owner/zeta"]);
   });
 });

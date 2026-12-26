@@ -225,24 +225,34 @@ export const languageFor = (config: Config, repository: Repository) =>
     ([name]) => name.toLowerCase() === repository.full_name.toLowerCase(),
   )?.[1] ?? repository.language;
 
-const renderActivity = (activity: Activity): string[] =>
-  activity.length === 0
-    ? []
-    : [
-        [
-          "<details>",
-          "<summary>Issues and discussions</summary>",
-          "",
-          "| Repository | Issues | Discussions |",
-          "| :--- | ---: | ---: |",
-          ...activity.map(
-            ({ name, issues, discussions }) =>
-              `| [${plain(name)}](https://github.com/${name}) | ${formatCount.format(issues.length)} | ${formatCount.format(discussions.length)} |`,
-          ),
-          "",
-          "</details>",
-        ].join("\n"),
-      ];
+const renderActivity = (activity: Activity): string[] => {
+  if (activity.length === 0) {
+    return [];
+  }
+  const issues = activity.reduce(
+    (total, repo) => total + repo.issues.length,
+    0,
+  );
+  const discussions = activity.reduce(
+    (total, repo) => total + repo.discussions.length,
+    0,
+  );
+  return [
+    [
+      "<details>",
+      `<summary>Issues and discussions (${formatCount.format(issues)} ${issues === 1 ? "issue" : "issues"}, ${formatCount.format(discussions)} ${discussions === 1 ? "discussion" : "discussions"})</summary>`,
+      "",
+      "| Repository | Issues | Discussions |",
+      "| :--- | ---: | ---: |",
+      ...activity.map(
+        ({ name, issues, discussions }) =>
+          `| [${plain(name)}](https://github.com/${name}) | ${formatCount.format(issues.length)} | ${formatCount.format(discussions.length)} |`,
+      ),
+      "",
+      "</details>",
+    ].join("\n"),
+  ];
+};
 
 export const render = (
   config: Config,

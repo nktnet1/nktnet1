@@ -777,7 +777,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     );
   expect(await run(args("generate"), env, fetcher, io)).toBe(0);
   expect(io.out.mock.calls.flat().join("")).toContain(
-    "<summary>Issues and discussions</summary>",
+    "<summary>Issues and discussions (1 issue, 1 discussion)</summary>",
   );
   expect(await readFile(readmePath, "utf8")).toBe(original);
   await expect(
@@ -797,7 +797,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     "**1 external repository** &middot; **1 merged PR**",
   );
   const [prSection, activitySection] = readme.split(
-    "<details>\n<summary>Issues and discussions</summary>",
+    "<details>\n<summary>Issues and discussions (1 issue, 1 discussion)</summary>",
   );
   expect(prSection).not.toContain("Discussions");
   expect(prSection).not.toContain("Issues");

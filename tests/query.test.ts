@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  contributionTypesFromQuery,
+  contributionTypesToQuery,
   selectedLanguagesFromQuery,
   sortingFromQuery,
   sortingToQuery,
 } from "../src/query.ts";
 
 describe("URL state validation", () => {
-  it.each(["name", "mergedPRs", "stars", "language"])(
+  it.each(["name", "mergedPRs", "issues", "discussions", "stars", "language"])(
     "restores and serialises both sort directions for %s",
     (sort) => {
       for (const order of ["asc", "desc"]) {
@@ -38,5 +40,51 @@ describe("URL state validation", () => {
     ).toEqual(["C#", "C++", "Go", "TypeScript"]);
     expect(selectedLanguagesFromQuery([], ["Go"])).toEqual([]);
     expect(selectedLanguagesFromQuery(["Go"], [])).toEqual([]);
+  });
+});
+
+describe("Contribution type URL filters", () => {
+  it("defaults to PRs, respects the old activity link, and ignores unavailable activity", () => {
+    expect(contributionTypesFromQuery(null, null, true)).toEqual(["prs"]);
+    expect(contributionTypesFromQuery(null, "activity", true)).toEqual([
+      "issues",
+      "discussions",
+    ]);
+    expect(contributionTypesFromQuery(null, "other", true)).toEqual(["prs"]);
+    expect(contributionTypesFromQuery("issues", "activity", false)).toEqual([
+      "prs",
+    ]);
+    expect(contributionTypesFromQuery("prs", "activity", true)).toEqual([
+      "prs",
+    ]);
+    expect(
+      contributionTypesFromQuery(
+        "discussions,prs,issues,issues,unknown",
+        null,
+        true,
+      ),
+    ).toEqual(["prs", "issues", "discussions"]);
+    expect(contributionTypesFromQuery("none", null, true)).toEqual([]);
+  });
+  it("serialises selections canonically and clears the legacy view key", () => {
+    expect(contributionTypesToQuery(["prs"])).toEqual({
+      types: null,
+      view: null,
+    });
+    expect(
+      contributionTypesToQuery(["discussions", "prs", "discussions"]),
+    ).toEqual({ types: "prs,discussions", view: null });
+    expect(contributionTypesToQuery([])).toEqual({ types: "none", view: null });
+  });
+  it("ignores activity sorting when the snapshot does not contain activity", () => {
+    expect(sortingFromQuery({ sort: "issues", order: "desc" }, false)).toEqual(
+      [],
+    );
+    expect(
+      sortingFromQuery({ sort: "discussions", order: "asc" }, false),
+    ).toEqual([]);
+    expect(sortingFromQuery({ sort: "stars", order: "desc" }, false)).toEqual([
+      { id: "stars", desc: true },
+    ]);
   });
 });

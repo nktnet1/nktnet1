@@ -55,7 +55,7 @@ Interactive view: <https://nktnet1.github.io/nktnet1/>
 </details>
 
 <details>
-<summary>Issues and discussions</summary>
+<summary>Issues and discussions (138 issues, 51 discussions)</summary>
 
 | Repository                                                                                                                          | Issues | Discussions |
 | :---------------------------------------------------------------------------------------------------------------------------------- | -----: | ----------: |
