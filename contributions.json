@@ -24,6 +24,7 @@
   "showLanguage": true,
   "cacheTtlSeconds": 3600,
   "languageOverrides": {
+    "awesome-selfhosted/awesome-selfhosted-data": "YAML",
     "gotenberg/awesome-gotenberg": "Markdown",
     "offa/android-foss": "Markdown"
   },

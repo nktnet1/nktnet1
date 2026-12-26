@@ -18,6 +18,8 @@ export const createRepositorySearch = (repositories: Repository[]) => {
       name: "string",
       language: "string",
       description: "string",
+      topics: "string",
+      license: "string",
     },
   });
   for (const [position, repo] of repositories.entries()) {
@@ -29,6 +31,8 @@ export const createRepositorySearch = (repositories: Repository[]) => {
         name: repo.name,
         language: searchText(repo.language ?? ""),
         description: searchText(repo.description ?? ""),
+        topics: searchText(repo.topics.join(" ")),
+        license: searchText(repo.license ?? ""),
       }),
     );
   }
@@ -38,18 +42,26 @@ export const createRepositorySearch = (repositories: Repository[]) => {
     if (term && repositories.length > 0) {
       const options = {
         term,
-        properties: ["name", "language", "description"] as (
-          | "name"
-          | "language"
-          | "description"
-        )[],
+        properties: [
+          "name",
+          "language",
+          "description",
+          "topics",
+          "license",
+        ] as ("name" | "language" | "description" | "topics" | "license")[],
         limit: repositories.length,
-        boost: { name: 3, language: 2, description: 1 },
+        boost: { name: 3, language: 2, description: 1, topics: 2, license: 1 },
       };
       const exact = v.parse(HitsSchema, search(index, options));
       const result =
         exact.hits.length === 0 && term.length >= 4
-          ? v.parse(HitsSchema, search(index, { ...options, tolerance: 1 }))
+          ? v.parse(
+              HitsSchema,
+              search(index, {
+                ...options,
+                tolerance: term.length >= 6 ? 2 : 1,
+              }),
+            )
           : exact;
       matches = result.hits.map(
         ({ document }) => repositories[document.position],

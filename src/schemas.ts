@@ -49,13 +49,20 @@ export const PathSchema = v.pipe(
   v.nonEmpty(),
   v.check((path) => !path.includes("\0"), "Invalid path"),
 );
-export const OptionsSchema = v.strictObject({
-  config: PathSchema,
-  readme: PathSchema,
-  write: v.boolean(),
-  refresh: v.optional(v.boolean(), false),
-  allowEmpty: v.optional(v.boolean(), false),
-});
+export const OptionsSchema = v.pipe(
+  v.strictObject({
+    config: PathSchema,
+    readme: PathSchema,
+    write: v.boolean(),
+    refresh: v.optional(v.boolean(), false),
+    offline: v.optional(v.boolean(), false),
+    allowEmpty: v.optional(v.boolean(), false),
+  }),
+  v.check(
+    (options) => !(options.offline && options.refresh),
+    "--offline and --refresh cannot be combined",
+  ),
+);
 export const EnvSchema = v.object({
   GH_TOKEN: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty())),
   GITHUB_TOKEN: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty())),
@@ -79,6 +86,18 @@ export const SearchSchema = v.object({
   items: v.array(PullRequestSchema),
 });
 export type PullRequest = v.InferOutput<typeof PullRequestSchema>;
+const TopicsSchema = v.array(v.pipe(v.string(), v.nonEmpty()));
+const LicenseSchema = v.object({
+  name: v.pipe(v.string(), v.nonEmpty()),
+  spdx_id: v.nullable(v.string()),
+});
+export const HomepageSchema = v.pipe(
+  v.string(),
+  v.url(),
+  v.regex(/^https?:\/\//i, "Expected an HTTP or HTTPS website"),
+);
+const TimestampSchema = v.pipe(v.string(), v.isoTimestamp());
+
 export const RepositorySchema = v.object({
   full_name: RepositoryNameSchema,
   private: v.boolean(),
@@ -86,6 +105,12 @@ export const RepositorySchema = v.object({
   description: v.nullable(v.string()),
   stargazers_count: CountSchema,
   language: v.nullable(v.string()),
+  topics: v.optional(TopicsSchema, []),
+  license: v.optional(v.nullable(LicenseSchema)),
+  homepage: v.optional(v.nullable(v.string())),
+  forks_count: v.optional(CountSchema),
+  archived: v.optional(v.boolean()),
+  pushed_at: v.optional(v.nullable(TimestampSchema)),
 });
 export type Repository = v.InferOutput<typeof RepositorySchema>;
 
@@ -98,6 +123,12 @@ export const ProfileSchema = v.strictObject({
       mergedPRs: PositiveCountSchema,
       language: v.nullable(v.string()),
       description: v.optional(v.nullable(v.string()), null),
+      topics: v.optional(TopicsSchema, []),
+      license: v.optional(v.pipe(v.string(), v.nonEmpty())),
+      homepage: v.optional(HomepageSchema),
+      forks: v.optional(CountSchema),
+      archived: v.optional(v.boolean()),
+      pushedAt: v.optional(TimestampSchema),
     }),
   ),
 });

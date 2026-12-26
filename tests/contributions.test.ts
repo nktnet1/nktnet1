@@ -17,6 +17,7 @@ const repository = (
   description: null,
   stargazers_count: stars,
   language: null,
+  topics: [],
   ...overrides,
 });
 const pr = (name: string, number: number) => ({ repository_url: name, number });

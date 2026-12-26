@@ -6,7 +6,7 @@ on:
     paths:
       - README.md
       - .github/workflows/pages.yml
-      - contributions-data.json
+      - contributions.json
       - src/**
       - vite.config.ts
       - package.json
@@ -15,6 +15,14 @@ on:
       - .nvmrc
   workflow_dispatch:
   workflow_call:
+    inputs:
+      snapshot-sha:
+        description: Commit matching the snapshot from the contribution update job
+        type: string
+        default: ""
+    secrets:
+      CONTRIBUTIONS_TOKEN:
+        required: false
 
 permissions: {}
 
@@ -32,6 +40,7 @@ jobs:
       pages: read
     steps:
       - uses: actions/checkout@v7.0.1
+        id: checkout
         with:
           ref: main
           persist-credentials: false
@@ -44,6 +53,19 @@ jobs:
         run: pnpm install --frozen-lockfile
         env:
           LEFTHOOK: "0"
+      - name: Restore generated Pages data
+        id: snapshot
+        if: inputs.snapshot-sha != '' && steps.checkout.outputs.commit == inputs.snapshot-sha
+        continue-on-error: true
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: contributions-data
+          path: .
+      - name: Generate current Pages data
+        if: steps.snapshot.outcome != 'success'
+        run: pnpm contributions generate --write --refresh
+        env:
+          GH_TOKEN: ${{ secrets.CONTRIBUTIONS_TOKEN || github.token }}
       - run: pnpm pages:build
       - uses: actions/upload-pages-artifact@v5.0.1
         with:

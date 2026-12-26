@@ -1,8 +1,8 @@
 import {
   createColumnHelper,
   createSortedRowModel,
+  functionalUpdate,
   rowSortingFeature,
-  type SortingState,
   sortFn_text,
   tableFeatures,
   useTable,
@@ -19,8 +19,13 @@ import {
   Sun,
   X,
 } from "lucide-react";
+import {
+  parseAsArrayOf,
+  parseAsString,
+  useQueryState,
+  useQueryStates,
+} from "nuqs";
 import { Fragment, useLayoutEffect, useMemo, useState } from "react";
-import { createRoot } from "react-dom/client";
 import * as v from "valibot";
 import {
   Button,
@@ -35,7 +40,12 @@ import {
   MenuTrigger,
 } from "./components/ui/controls.tsx";
 import { languageStyle } from "./languages.ts";
-import { type Profile, ProfileSchema } from "./schemas.ts";
+import {
+  selectedLanguagesFromQuery,
+  sortingFromQuery,
+  sortingToQuery,
+} from "./query.ts";
+import type { Profile } from "./schemas.ts";
 import { createRepositorySearch } from "./search.ts";
 import {
   applyTheme,
@@ -130,14 +140,103 @@ const columnsFor = (username: string) =>
     }),
   ]);
 
+type Repository = Profile["repositories"][number];
+const hasMetadata = (repo: Repository) =>
+  Boolean(
+    repo.license ||
+      repo.homepage ||
+      repo.pushedAt ||
+      repo.archived ||
+      repo.forks !== undefined,
+  );
+const hasDetails = (repo: Repository) =>
+  Boolean(repo.description || repo.topics.length > 0 || hasMetadata(repo));
+
+const RepositoryDetails = ({ repo }: { repo: Repository }) => (
+  <div className="space-y-2">
+    {repo.description && (
+      <p className="max-w-3xl text-sm leading-relaxed text-muted wrap-anywhere">
+        {repo.description}
+      </p>
+    )}
+    {repo.topics.length > 0 && (
+      <ul
+        aria-label="Repository topics"
+        className="flex flex-wrap gap-x-1 gap-y-1 text-xs text-muted"
+      >
+        {repo.topics.map((topic) => (
+          <li
+            key={topic}
+            className="rounded-full border border-line bg-panel px-2 py-0.5 wrap-anywhere"
+          >
+            {topic}
+          </li>
+        ))}
+      </ul>
+    )}
+    {hasMetadata(repo) && (
+      <dl
+        aria-label="Repository metadata"
+        className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"
+      >
+        {repo.license && (
+          <div className="flex items-baseline gap-1">
+            <dt>Licence:</dt>
+            <dd className="font-medium text-ink">{repo.license}</dd>
+          </div>
+        )}
+        {repo.forks !== undefined && (
+          <div className="flex items-baseline gap-1">
+            <dt>Forks:</dt>
+            <dd className="font-medium text-ink">{count.format(repo.forks)}</dd>
+          </div>
+        )}
+        {repo.pushedAt && (
+          <div className="flex items-baseline gap-1">
+            <dt>Last push:</dt>
+            <dd className="font-medium text-ink">
+              <time dateTime={repo.pushedAt}>{repo.pushedAt.slice(0, 10)}</time>
+            </dd>
+          </div>
+        )}
+        {repo.homepage && (
+          <div className="flex items-baseline gap-1">
+            <dt>Website:</dt>
+            <dd>
+              <a className={link} href={repo.homepage}>
+                Project website
+              </a>
+            </dd>
+          </div>
+        )}
+        {repo.archived && (
+          <div className="flex items-baseline gap-1">
+            <dt>Status:</dt>
+            <dd className="font-medium text-ink">Archived</dd>
+          </div>
+        )}
+      </dl>
+    )}
+  </div>
+);
+
 export const App = ({ profile }: { profile: Profile }) => {
   const [theme, setTheme] = useState<Theme>(() => readTheme(window));
   useLayoutEffect(() => {
     applyTheme(theme, document.documentElement);
   }, [theme]);
-  const [query, setQuery] = useState("");
-  const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [query, setQuery] = useQueryState("q", parseAsString.withDefault(""));
+  const [languageQuery, setLanguageQuery] = useQueryState(
+    "languages",
+    parseAsArrayOf(parseAsString)
+      .withDefault([])
+      .withOptions({ history: "push" }),
+  );
+  const [sortQuery, setSortQuery] = useQueryStates(
+    { sort: parseAsString, order: parseAsString },
+    { history: "push" },
+  );
+  const sorting = useMemo(() => sortingFromQuery(sortQuery), [sortQuery]);
   const [expandedRepository, setExpandedRepository] = useState<string | null>(
     null,
   );
@@ -156,6 +255,10 @@ export const App = ({ profile }: { profile: Profile }) => {
       ].sort((a, b) => a.localeCompare(b)),
     [profile.repositories],
   );
+  const selectedLanguages = useMemo(
+    () => selectedLanguagesFromQuery(languageQuery, languages),
+    [languageQuery, languages],
+  );
   const findRepositories = useMemo(
     () => createRepositorySearch(profile.repositories),
     [profile.repositories],
@@ -170,7 +273,11 @@ export const App = ({ profile }: { profile: Profile }) => {
     data: filtered,
     getRowId: (repo) => repo.name,
     state: { sorting },
-    onSortingChange: setSorting,
+    onSortingChange: (updater) => {
+      void setSortQuery((current) =>
+        sortingToQuery(functionalUpdate(updater, sortingFromQuery(current))),
+      );
+    },
     sortDescFirst: false,
     enableSortingRemoval: true,
     enableMultiSort: false,
@@ -236,7 +343,9 @@ export const App = ({ profile }: { profile: Profile }) => {
             className="pl-9"
             placeholder="e.g. PDF converter"
             value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
+            onChange={(event) => {
+              void setQuery(event.currentTarget.value);
+            }}
           />
         </div>
         <Menu modal={false}>
@@ -260,13 +369,16 @@ export const App = ({ profile }: { profile: Profile }) => {
                 key={item}
                 checked={selectedLanguages.includes(item)}
                 onSelect={(event) => event.preventDefault()}
-                onCheckedChange={(checked) =>
-                  setSelectedLanguages((current) =>
-                    checked
-                      ? [...current, item]
-                      : current.filter((language) => language !== item),
-                  )
-                }
+                onCheckedChange={(checked) => {
+                  void setLanguageQuery((current) =>
+                    selectedLanguagesFromQuery(
+                      checked
+                        ? [...current, item]
+                        : current.filter((language) => language !== item),
+                      languages,
+                    ),
+                  );
+                }}
               >
                 <span
                   aria-hidden="true"
@@ -279,7 +391,9 @@ export const App = ({ profile }: { profile: Profile }) => {
             <MenuSeparator />
             <MenuItem
               disabled={selectedLanguages.length === 0}
-              onSelect={() => setSelectedLanguages([])}
+              onSelect={() => {
+                void setLanguageQuery([]);
+              }}
             >
               Clear filters
             </MenuItem>
@@ -294,11 +408,14 @@ export const App = ({ profile }: { profile: Profile }) => {
               key={language}
               className="h-7 gap-1.5 rounded-full px-2.5 text-xs"
               aria-label={`Remove ${language} filter`}
-              onClick={() =>
-                setSelectedLanguages((current) =>
-                  current.filter((item) => item !== language),
-                )
-              }
+              onClick={() => {
+                void setLanguageQuery((current) =>
+                  selectedLanguagesFromQuery(
+                    current.filter((item) => item !== language),
+                    languages,
+                  ),
+                );
+              }}
             >
               <span
                 aria-hidden="true"
@@ -388,7 +505,7 @@ export const App = ({ profile }: { profile: Profile }) => {
                       {cell.column.id === "name" ? (
                         <div className="flex items-center gap-1">
                           <table.FlexRender cell={cell} />
-                          {row.original.description && (
+                          {hasDetails(row.original) && (
                             <button
                               type="button"
                               aria-label={`Description for ${row.original.name}`}
@@ -399,7 +516,7 @@ export const App = ({ profile }: { profile: Profile }) => {
                                   current === row.id ? null : row.id,
                                 )
                               }
-                              className="group inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-line/40 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link motion-reduce:transition-none"
+                              className="group inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-line/40 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link motion-reduce:transition-none"
                             >
                               <ChevronDown
                                 aria-hidden="true"
@@ -414,16 +531,14 @@ export const App = ({ profile }: { profile: Profile }) => {
                     </td>
                   ))}
                 </tr>
-                {row.original.description && (
+                {hasDetails(row.original) && (
                   <tr
                     id={descriptionId(row.id)}
                     hidden={expandedRepository !== row.id}
                     className="bg-subtle/40"
                   >
                     <td colSpan={columns.length} className="px-3 py-3 sm:px-4">
-                      <p className="max-w-3xl text-sm leading-relaxed text-muted wrap-anywhere">
-                        {row.original.description}
-                      </p>
+                      <RepositoryDetails repo={row.original} />
                     </td>
                   </tr>
                 )}
@@ -444,11 +559,4 @@ export const App = ({ profile }: { profile: Profile }) => {
       </section>
     </main>
   );
-};
-
-export const mount = (target: HTMLElement, data: unknown) => {
-  const profile = v.parse(ProfileSchema, data);
-  const root = createRoot(target);
-  root.render(<App profile={profile} />);
-  return root;
 };

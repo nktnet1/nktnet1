@@ -1,9 +1,11 @@
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import "../pages/style.css";
+import { mount } from "../src/mount.tsx";
 import type { Profile } from "../src/schemas.ts";
-import { App, mount } from "../src/site.tsx";
+import { App } from "../src/site.tsx";
 import { themeKey } from "../src/theme.ts";
 
 const profile: Profile = {
@@ -15,6 +17,7 @@ const profile: Profile = {
       mergedPRs: 29,
       language: "TypeScript",
       description: "Database scheduling",
+      topics: ["self-hosted", "orchestration"],
     },
     {
       name: "other/alpha",
@@ -22,6 +25,7 @@ const profile: Profile = {
       mergedPRs: 2,
       language: "Go",
       description: "PDF converter",
+      topics: ["document-conversion"],
     },
     {
       name: "owner/none",
@@ -29,6 +33,7 @@ const profile: Profile = {
       mergedPRs: 3,
       language: null,
       description: null,
+      topics: [],
     },
     {
       name: "owner/zeta",
@@ -36,6 +41,7 @@ const profile: Profile = {
       mergedPRs: 2,
       language: "TypeScript",
       description: "Authentication framework",
+      topics: [],
     },
   ],
 };
@@ -55,7 +61,11 @@ const names = () =>
 
 describe("Static contribution site", () => {
   it("renders the full table in the original order with accessible links and language labels", async () => {
-    await render(<App profile={profile} />);
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App profile={profile} />
+      </NuqsTestingAdapter>,
+    );
     await expect
       .element(page.getByRole("heading", { name: "Open Source Contributions" }))
       .toBeVisible();
@@ -83,7 +93,11 @@ describe("Static contribution site", () => {
       .toBeVisible();
   });
   it("cycles each column through ascending, descending and default order", async () => {
-    await render(<App profile={profile} />);
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App profile={profile} />
+      </NuqsTestingAdapter>,
+    );
     const original = names();
     const cases = [
       {
@@ -145,7 +159,11 @@ describe("Static contribution site", () => {
       .not.toBeInTheDocument();
   });
   it("expands descriptions inline with one open repository at a time", async () => {
-    await render(<App profile={profile} />);
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App profile={profile} />
+      </NuqsTestingAdapter>,
+    );
     const alpha = page.getByRole("button", {
       name: "Description for other/alpha",
     });
@@ -173,6 +191,9 @@ describe("Static contribution site", () => {
     await alpha.click();
     await expect.element(alpha).toHaveAttribute("aria-expanded", "true");
     await expect.element(alphaDescription).toBeVisible();
+    await expect
+      .element(page.getByText("document-conversion", { exact: true }))
+      .toBeVisible();
     await expect.element(betaDescription).not.toBeVisible();
     await beta.click();
     await expect.element(alphaDescription).not.toBeVisible();
@@ -198,7 +219,11 @@ describe("Static contribution site", () => {
     await expect.element(betaDescription).not.toBeVisible();
   });
   it("searches descriptions, languages and names with typo tolerance", async () => {
-    await render(<App profile={profile} />);
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App profile={profile} />
+      </NuqsTestingAdapter>,
+    );
     const search = page.getByRole("searchbox");
     await expect
       .element(search)
@@ -225,6 +250,8 @@ describe("Static contribution site", () => {
       .toEqual(["owner/beta", "owner/zeta", "owner/none"]);
     await stars.click();
     await expect.poll(names).toEqual(relevance);
+    await search.fill("orchestration");
+    await expect.poll(names).toEqual(["owner/beta"]);
     await search.fill("authentcation");
     await expect.poll(names).toEqual(["owner/zeta"]);
     await search.fill("missing");
@@ -240,7 +267,11 @@ describe("Static contribution site", () => {
       .toEqual(["owner/beta", "other/alpha", "owner/none", "owner/zeta"]);
   });
   it("combines multiple languages with search and allows removing or clearing them", async () => {
-    await render(<App profile={profile} />);
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App profile={profile} />
+      </NuqsTestingAdapter>,
+    );
     const languages = page.getByRole("button", {
       name: "Languages",
       exact: true,
@@ -274,8 +305,153 @@ describe("Static contribution site", () => {
     await expect.poll(names).toEqual(["other/alpha"]);
     await expect.element(languages).toHaveTextContent("All languages");
   });
+  it("restores query parameters and updates the URL when controls change", async () => {
+    const original = window.location.href;
+    const url = new URL(original);
+    url.searchParams.set("q", "owner");
+    url.searchParams.set("languages", "TypeScript,Go,Unknown,TypeScript");
+    url.searchParams.set("sort", "stars");
+    url.searchParams.set("order", "desc");
+    window.history.replaceState(window.history.state, "", url);
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = mount(container, profile);
+    const params = () => new URLSearchParams(window.location.search);
+    try {
+      await expect.poll(names).toEqual(["owner/beta", "owner/zeta"]);
+      await expect.element(page.getByRole("searchbox")).toHaveValue("owner");
+      await expect
+        .element(page.getByRole("button", { name: "Languages" }))
+        .toHaveTextContent("Languages (2)");
+      await expect
+        .element(page.getByRole("columnheader", { name: "Stars" }))
+        .toHaveAttribute("aria-sort", "descending");
+      await page.getByRole("button", { name: "Stars", exact: true }).click();
+      await expect
+        .poll(() => params().has("sort") || params().has("order"))
+        .toBe(false);
+      await page.getByRole("searchbox").fill("");
+      await expect.poll(() => params().has("q")).toBe(false);
+      await page
+        .getByRole("button", { name: "Remove TypeScript filter" })
+        .click();
+      await expect.poll(() => params().get("languages")).toBe("Go");
+      await expect.poll(names).toEqual(["other/alpha"]);
+      await page.getByRole("button", { name: "Remove Go filter" }).click();
+      await expect.poll(() => params().has("languages")).toBe(false);
+      await expect.poll(names).toHaveLength(4);
+      window.history.back();
+      await expect.poll(() => params().get("languages")).toBe("Go");
+      await expect.poll(names).toEqual(["other/alpha"]);
+      window.history.forward();
+      await expect.poll(() => params().has("languages")).toBe(false);
+      await expect.poll(names).toHaveLength(4);
+    } finally {
+      root.unmount();
+      container.remove();
+      window.history.replaceState(window.history.state, "", original);
+    }
+  });
+  it("expands topics even when there is no description", async () => {
+    const topicOnly = {
+      ...profile,
+      repositories: [
+        { ...profile.repositories[2], topics: ["developer-tools"] },
+      ],
+    };
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App profile={topicOnly} />
+      </NuqsTestingAdapter>,
+    );
+    const button = page.getByRole("button", {
+      name: "Description for owner/none",
+    });
+    await button.click();
+    await expect
+      .element(page.getByText("developer-tools", { exact: true }))
+      .toBeVisible();
+    await button.click();
+    await expect
+      .element(page.getByText("developer-tools", { exact: true }))
+      .not.toBeVisible();
+  });
+  it("expands metadata-only rows with safe website links and displays zero forks", async () => {
+    const metadataOnly: Profile = {
+      ...profile,
+      repositories: [
+        {
+          ...profile.repositories[2],
+          license: "MIT",
+          forks: 0,
+          homepage: "https://example.org/",
+          pushedAt: "2026-01-02T03:04:05Z",
+          archived: true,
+        },
+        {
+          ...profile.repositories[3],
+          description: null,
+          forks: 12,
+          archived: false,
+        },
+      ],
+    };
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App profile={metadataOnly} />
+      </NuqsTestingAdapter>,
+    );
+    const trigger = page.getByRole("button", {
+      name: "Description for owner/none",
+    });
+    await trigger.click();
+    await expect.element(page.getByText("MIT", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("0", { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByText("2026-01-02", { exact: true }))
+      .toHaveAttribute("datetime", "2026-01-02T03:04:05Z");
+    await expect
+      .element(page.getByText("Archived", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Project website" }))
+      .toHaveAttribute("href", "https://example.org/");
+    await page
+      .getByRole("button", { name: "Description for owner/zeta" })
+      .click();
+    await expect.element(page.getByText("12", { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByText("Archived", { exact: true }))
+      .not.toBeVisible();
+    await page.getByRole("searchbox").fill("MIT");
+    await expect.poll(names).toEqual(["owner/none"]);
+  });
+  it.each([
+    [{ homepage: "https://example.org/" }, "Project website"],
+    [{ pushedAt: "2026-01-02T03:04:05Z" }, "2026-01-02"],
+    [{ archived: true }, "Archived"],
+  ])("expands a row with only %j metadata", async (metadata, label) => {
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App
+          profile={{
+            ...profile,
+            repositories: [{ ...profile.repositories[2], ...metadata }],
+          }}
+        />
+      </NuqsTestingAdapter>,
+    );
+    await page
+      .getByRole("button", { name: "Description for owner/none" })
+      .click();
+    await expect.element(page.getByText(label, { exact: true })).toBeVisible();
+  });
   it("uses an icon-only theme dropdown and persists the selected mode", async () => {
-    const view = await render(<App profile={profile} />);
+    const view = await render(
+      <NuqsTestingAdapter hasMemory>
+        <App profile={profile} />
+      </NuqsTestingAdapter>,
+    );
     const trigger = page.getByRole("button", { name: "Theme", exact: true });
     const chooseTheme = async (label: string) => {
       await trigger.click();
@@ -289,7 +465,11 @@ describe("Static contribution site", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem(themeKey)).toBe("dark");
     await view.unmount();
-    await render(<App profile={profile} />);
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App profile={profile} />
+      </NuqsTestingAdapter>,
+    );
     await expect.element(trigger).toHaveAttribute("title", "Theme: dark");
     await chooseTheme("Light");
     expect(document.documentElement.dataset.theme).toBe("light");

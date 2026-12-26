@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   mkdir,
   mkdtemp,
@@ -31,6 +32,12 @@ const repo: Repository = {
   description: null,
   stargazers_count: 100,
   language: null,
+  topics: ["self-hosted"],
+  license: { name: "MIT License", spdx_id: "MIT" },
+  homepage: "https://example.org/",
+  forks_count: 0,
+  archived: false,
+  pushed_at: "2026-01-02T03:04:05Z",
 };
 const prs = [{ repository_url: "other/example", number: 1 }];
 const fixture = () => ({
@@ -76,6 +83,58 @@ describe("local GitHub cache", () => {
         "secret-token",
       );
     }
+  });
+  it("refreshes pre-details repository entries without invalidating cached searches", async () => {
+    const opts = options();
+    const client = fixture();
+    const first = cacheClient(client, opts);
+    await first.search("nktnet1");
+    const scope = createHash("sha256")
+      .update(JSON.stringify([1, opts.token]))
+      .digest("hex");
+    const oldName = createHash("sha256")
+      .update(JSON.stringify([scope, "repository", "other/example", 2]))
+      .digest("hex");
+    const {
+      license: _license,
+      homepage: _homepage,
+      forks_count: _forks,
+      archived: _archived,
+      pushed_at: _pushed,
+      ...oldData
+    } = repo;
+    await writeFile(
+      join(opts.directory, `${oldName}.json`),
+      JSON.stringify({ storedAt: Date.now(), data: oldData }),
+    );
+    const next = fixture();
+    const second = cacheClient(next, opts);
+    expect(await second.search("nktnet1")).toEqual(prs);
+    expect(next.search).not.toHaveBeenCalled();
+    expect(await second.repository("other/example")).toEqual(repo);
+    expect(next.repository).toHaveBeenCalledTimes(1);
+    expect(await second.repository("other/example")).toEqual(repo);
+    expect(next.repository).toHaveBeenCalledTimes(1);
+  });
+  it("uses expired entries offline but rejects missing and invalid entries without fetching", async () => {
+    const client = fixture();
+    const opts = options();
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now - 7200_000);
+    await cacheClient(client, opts).repository("other/example");
+    clock.mockReturnValue(now);
+    const offline = fixture();
+    const cached = cacheClient(offline, { ...opts, offline: true });
+    expect(await cached.repository("other/example")).toEqual(repo);
+    await expect(cached.search("nktnet1")).rejects.toThrow(
+      "Offline cache miss for search: nktnet1",
+    );
+    await writeFile(await onlyFile(opts.directory), "invalid JSON");
+    await expect(cached.repository("other/example")).rejects.toThrow(
+      "Offline cache miss for repository: other/example",
+    );
+    expect(offline.search).not.toHaveBeenCalled();
+    expect(offline.repository).not.toHaveBeenCalled();
   });
   it("does not share cache across credentials or search users", async () => {
     const client = fixture();

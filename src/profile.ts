@@ -2,9 +2,28 @@ import { randomUUID } from "node:crypto";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import * as v from "valibot";
 import { type Contribution, languageFor } from "./contributions.ts";
-import { type Config, ProfileSchema } from "./schemas.ts";
+import {
+  type Config,
+  HomepageSchema,
+  ProfileSchema,
+  type Repository,
+} from "./schemas.ts";
 
 export const PROFILE_FILENAME = "contributions-data.json";
+
+const licenseLabel = (license: Repository["license"]) => {
+  if (!license) {
+    return undefined;
+  }
+  return license.spdx_id && license.spdx_id !== "NOASSERTION"
+    ? license.spdx_id
+    : license.name;
+};
+
+const homepageLink = (homepage: Repository["homepage"]) => {
+  const parsed = v.safeParse(HomepageSchema, homepage);
+  return parsed.success ? parsed.output : undefined;
+};
 
 export const createProfile = (config: Config, items: Contribution[]) =>
   v.parse(ProfileSchema, {
@@ -15,6 +34,12 @@ export const createProfile = (config: Config, items: Contribution[]) =>
       mergedPRs: numbers.length,
       language: languageFor(config, repository),
       description: repository.description,
+      topics: [...new Set(repository.topics)].sort(),
+      license: licenseLabel(repository.license),
+      homepage: homepageLink(repository.homepage),
+      forks: repository.forks_count,
+      archived: repository.archived,
+      pushedAt: repository.pushed_at ?? undefined,
     })),
   });
 

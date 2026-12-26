@@ -57,7 +57,6 @@ APIs and `util.styleText`, with Commander and Valibot.
    pnpm contributions generate
    pnpm contributions generate --write
    git diff -- README.md
-   git status --short -- contributions-data.json
    ```
 
    Progress is written to stderr as search pages and repository metadata are
@@ -83,8 +82,9 @@ APIs and `util.styleText`, with Commander and Valibot.
    `pnpm contributions generate --write --allow-empty`.
 
    Generation also writes `contributions-data.json` beside the README, containing
-   only validated public display data. Commit both outputs and push them to your
-   profile repository. The snapshot is required for Pages builds and previews.
+   only validated public display data. Commit only README.md and push it to your
+   profile repository. The ignored snapshot is required for local Pages builds
+   and previews.
 
 ## Configuration
 
@@ -165,7 +165,8 @@ updates those, the list of repositories and the merged PR counts.
 primary language name rather than its percentage of repository code. A repository
 with no detected primary language has an empty cell unless explicitly labelled
 in `languageOverrides`. The profile uses `Markdown` for `gotenberg/awesome-gotenberg`
-and `offa/android-foss`, whose main content is Markdown. Overrides are display
+and `offa/android-foss`, whose main content is Markdown, and `YAML` for
+`awesome-selfhosted/awesome-selfhosted-data`, a YAML data collection. Overrides are display
 labels, not GitHub-detected languages. The language field comes from metadata
 already fetched by the CLI, so this adds no API requests during generation.
 Language badges use a local palette based on [GitHub Linguist](https://github.com/github-linguist/linguist/blob/main/lib/linguist/languages.yml)
@@ -193,9 +194,9 @@ pnpm contributions --help
 ## Local cache
 
 Successful, complete PR searches and public repository metadata are cached in
-`.cache/github-contributions/` next to the configuration file. Entries expire
+`.cache/github-contributions/` next to the configuration file. Entries normally expire
 individually after `cacheTtlSeconds` (one hour by default). Repeated previews,
-README generation and pre-commit hooks reuse fresh entries, so adjusting filters,
+README generation reuses fresh entries, so adjusting filters,
 sorting or language labels does not require fetching the same data again.
 Progress logs identify cache hits with `[cache]` instead of elapsed times or
 entry ages. Total generation time is always reported. The cache is ignored by Git.
@@ -216,12 +217,27 @@ Set `cacheTtlSeconds` to `0` to disable caching entirely, or delete the local
 cache directory to discard saved entries. The scheduled workflow uses
 `--refresh` to request current data.
 
+For explicit cache-only generation, even after the usual TTL expires, use:
+
+```sh
+pnpm contributions generate --write --offline
+```
+
+This performs no GitHub API requests. It requires a complete, valid cache for
+the current credentials and cache version, and fails without changing the
+outputs if any required entry is missing, invalid or future-dated. It cannot be
+combined with `--refresh`, or used when caching is disabled. Cached data may be
+stale, so use it for local development and refresh online before publishing.
+After a cache schema upgrade, generate online once to populate the new entries.
+
 ## Automatic updates
 
 The included `Update open source contributions` workflow runs each Monday at
 03:17 UTC and on manual dispatch from your repository's **Actions** tab. It
 installs dependencies and Chromium, runs the checks, generates the README and
-public Pages data snapshot, and commits the outputs only if they changed. The built-in `GITHUB_TOKEN` is used by default. If your repository's
+public Pages data snapshot, and commits only README changes. The snapshot is
+passed to the Pages workflow as a short-lived Actions artefact, not committed
+to Git. The built-in `GITHUB_TOKEN` is used by default. If your repository's
 installation-scoped token cannot return the full public search results or you
 encounter rate limits, add a repository Actions secret named
 `CONTRIBUTIONS_TOKEN` with a minimally privileged token that can read the public
@@ -251,20 +267,26 @@ TanStack Table and Tailwind CSS. It consumes the validated
 Only the built `dist/` directory is deployed. No Jekyll, Ruby, server, runtime
 GitHub token or browser-side GitHub API requests are needed.
 
-The site indexes repository names, public descriptions and primary languages
-with ZBSearch. Prefix matching and relevance ranking are used first, with a
-one-character typo-tolerant fallback for longer queries that have no matches.
+The site indexes repository names, public descriptions, GitHub topics, primary
+languages and licences with ZBSearch. Prefix matching and relevance ranking are
+used first. When no matches are found, four- or five-character queries allow one
+edit and longer queries allow two. Shorter queries do not use fuzzy matching.
 The search placeholder gives an example (`e.g. PDF converter`). Descriptions
 are already returned by repository metadata requests and are copied into the
-validated public snapshot without extra API requests. Descriptions stay out of
+validated public snapshot without extra API requests. Licence, project website,
+fork count, last push date and archived status are also included when available.
+Only absolute HTTP(S) websites are linked. Missing fields are omitted, and the
+last push date refers to the repository, not the contributor. Descriptions stay out of
 the default README display. On Pages, click the down chevron after a repository
-name to read its full description inline beneath the row. Click again to collapse
-it. The chevron points up while the description is expanded. Only one
-description is expanded at a time, and it stays with its repository when sorting
-or filtering. The chevron works with touch and keyboard navigation, and
-repository links also provide a native hover preview.
-Repositories without descriptions have no chevron. Older snapshots remain
-valid, but regenerate once to enable description search and display.
+name to read its full description and metadata inline beneath the row. Click again
+to collapse it. The chevron points up while the details are expanded. Only one
+row is expanded at a time, and it stays with its repository when sorting or
+filtering. The chevron works with touch and keyboard navigation, and repository
+links also provide a native hover preview. GitHub topics are displayed as compact
+chips. Repositories without descriptions, topics or displayable metadata have
+no chevron. Older snapshots remain valid, and the repository cache is versioned
+so that the next generation fetches the additional metadata without invalidating
+search cache entries.
 
 The language dropdown supports multiple selections (any selected language
 matches), removable filter chips and clearing the selection. The site includes
@@ -274,7 +296,12 @@ cycle through ascending, descending and unsorted, with a Lucide indicator
 showing the active direction. Only one column is sorted at a time. Clearing
 the sort restores the generator ranking when there is no search query and
 relevance when searching. Live star badges may show newer counts than the sort
-order. Sorting and filtering are local browser operations. Language labels have
+order. Sorting and filtering are local browser operations. Search, languages and
+sorting are shared via the URL using [nuqs](https://nuqs.dev/), for example
+`?q=pdf&languages=Go,TypeScript&sort=stars&order=desc`. Empty controls remove
+their parameters. Search typing replaces the current history entry, while filter
+and sort changes create history entries for Back and Forward navigation. Unknown
+languages and invalid or incomplete sort pairs are ignored. Language labels have
 a coloured dot
 from the same palette used by README badges. The site always displays stars and
 primary languages, independent of the optional README columns. JavaScript is
@@ -290,8 +317,8 @@ within a keyboard-accessible container when needed.
 
 ### Local preview
 
-Generate the snapshot once, or use the already generated snapshot from your
-checkout. Generation updates the README as well and reuses the local cache.
+Generate the snapshot once, or reuse your existing local file. It is ignored by
+Git. Generation updates the README as well and reuses the local cache.
 
 ```sh
 pnpm contributions generate --write
@@ -299,6 +326,9 @@ pnpm pages:dev
 ```
 
 Open the local URL printed by Vite for the development preview with hot reload.
+React component edits use Fast Refresh, while regenerating the imported snapshot
+reloads the page with the new data. Search, language and sort settings remain in
+the URL. The production preview does not watch files.
 To check the actual production build, run:
 
 ```sh
@@ -306,10 +336,20 @@ pnpm pages:build
 pnpm pages:preview
 ```
 
-The Vite build uses relative asset paths for GitHub project sites. Previewing an
-existing snapshot does not require GitHub access. Commit your generated snapshot
-before pushing so CI and Pages can build without network requests to GitHub's
-API. Do not commit `dist/`.
+The Vite build uses relative asset paths for GitHub project sites. Building and
+previewing an existing snapshot requires no GitHub API calls. Live Shields.io
+badges still require internet access to display their images. On a fresh clone
+without cached data, you can preview with synthetic data instead:
+
+```sh
+cp tests/fixtures/contributions-data.json contributions-data.json
+pnpm pages:dev
+```
+
+CI uses this fixture to verify the build without GitHub API requests. Never
+commit the generated `contributions-data.json` or `dist/`. If upgrading from a
+version that tracked the snapshot, run `git rm --cached -- contributions-data.json`
+once to untrack it while preserving the local file.
 
 To enable deployment, open the repository's [Pages settings](https://github.com/nktnet1/nktnet1/settings/pages)
 and choose **GitHub Actions** as the build and deployment source. Run the Pages
@@ -317,16 +357,20 @@ workflow manually once if needed. The default project site URL for this reposito
 is `https://nktnet1.github.io/nktnet1/`, independent of the profile README at
 `https://github.com/nktnet1`.
 
-The site redeploys when the README, data snapshot, Pages workflow, dependencies
-or site source change on `main`, and on manual dispatch from `main`. A
-contribution-update workflow calls the same deployment workflow only after it
-successfully commits and pushes changed profile outputs. Unchanged refreshes skip deployment. This explicit workflow call
-covers automated output commits made with `GITHUB_TOKEN`, which do not trigger
-a separate push workflow. Deployment uses the built-in token and does not
-require another secret or a `gh-pages` branch. Deployments are serialised
-separately from refreshes, with the newest pending deployment replacing any
-older pending deployment. Each build checks out the latest `main`, so queued
-deployments use current profile content.
+The site redeploys when the README, contribution configuration, Pages workflow,
+dependencies or site source change on `main`, and on manual dispatch from `main`.
+The Pages workflow generates fresh data on ordinary deployments. The scheduled
+contribution-update workflow also calls the same deployment workflow after a
+successful refresh, even when the README is unchanged, because repository
+metadata and star counts can change independently. The Pages workflow reuses the
+uploaded snapshot when its commit matches the checked-out `main`, otherwise it
+generates fresh data. This explicit workflow call covers automated README commits
+made with `GITHUB_TOKEN`, which do not trigger a separate push workflow.
+Deployment uses the built-in token by default and does not require a separate
+secret or a `gh-pages` branch. Deployments are serialised separately from
+refreshes, with the newest pending deployment replacing any older pending
+deployment. Each build checks out the latest `main`, so queued deployments use
+current profile content.
 
 ## Development
 
@@ -339,13 +383,11 @@ pnpm test:watch  # Watch mode
 pnpm verify      # All checks
 ```
 
-The pre-commit hook regenerates and formats `README.md` and writes
-`contributions-data.json`, streams progress, runs Biome and (when TypeScript or
-TSX files are staged) TypeScript checks, then stages both outputs automatically,
-even if they were not originally staged. The steps run
-in order and a failure stops the commit before the automatic staging step.
-The hook reuses fresh cached data when available and requires GitHub API access
-when entries are absent or expired. Keep the README free of unrelated unstaged edits because the hook stages the whole file.
+The pre-commit hook runs Biome and (when TypeScript or TSX files are staged)
+TypeScript checks. It does not generate contributions, contact GitHub or stage
+files automatically. Run `pnpm contributions generate --write` separately when
+you intend to refresh your profile, then stage any README changes yourself.
+The scheduled workflow maintains the public profile automatically.
 Node tests use mocked HTTP responses and temporary directories. Browser tests
 use Vitest Browser Mode with Playwright Chromium and fixture data. Install the
 browser with `pnpm exec playwright install chromium` before running the suite.

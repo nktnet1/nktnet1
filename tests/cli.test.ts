@@ -52,6 +52,7 @@ const metadata = () =>
     private: false,
     visibility: "public",
     description: "Example",
+    topics: ["typescript", "framework"],
     stargazers_count: 10,
     language: "TypeScript",
   });
@@ -129,6 +130,7 @@ describe("CLI", () => {
           mergedPRs: 1,
           language: "TypeScript",
           description: "Example",
+          topics: ["framework", "typescript"],
         },
       ],
     });
@@ -201,6 +203,70 @@ describe("CLI", () => {
     );
     expect(await run(args("generate"), env, uncached, output())).toBe(0);
     expect(uncached).toHaveBeenCalledTimes(2);
+  });
+  it("regenerates from expired cached metadata offline without contacting GitHub", async () => {
+    const env = { GH_TOKEN: "token" };
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now - 7200_000);
+    try {
+      expect(await run(args("generate"), env, fetchFixture(), output())).toBe(
+        0,
+      );
+      clock.mockReturnValue(now);
+      const fetcher = vi.fn<typeof fetch>();
+      const io = output();
+      expect(
+        await run(args("generate", "--write", "--offline"), env, fetcher, io),
+      ).toBe(0);
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(logs(io)).toContain("Using cached data only (may be stale)");
+      expect(await readFile(readmePath, "utf8")).toContain("other/example");
+      expect(
+        await readFile(join(directory, "contributions-data.json"), "utf8"),
+      ).toContain("other/example");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+  it("fails offline on missing cache entries without replacing existing outputs", async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    const io = output();
+    const snapshotPath = join(directory, "contributions-data.json");
+    await writeFile(snapshotPath, "previous snapshot");
+    expect(
+      await run(args("generate", "--offline", "--write"), {}, fetcher, io),
+    ).toBe(1);
+    expect(logs(io)).toContain("Offline cache miss for search: nktnet1");
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(await readFile(readmePath, "utf8")).toBe(original);
+    expect(await readFile(snapshotPath, "utf8")).toBe("previous snapshot");
+  });
+  it("rejects conflicting offline and refresh options and disabled caching", async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    const conflicting = output();
+    expect(
+      await run(
+        args("generate", "--offline", "--refresh"),
+        {},
+        fetcher,
+        conflicting,
+      ),
+    ).toBe(1);
+    expect(logs(conflicting)).toContain(
+      "--offline and --refresh cannot be combined",
+    );
+    await writeFile(
+      configPath,
+      JSON.stringify({ username: "nktnet1", cacheTtlSeconds: 0 }),
+    );
+    const disabled = output();
+    expect(
+      await run(args("generate", "--offline"), {}, fetcher, disabled),
+    ).toBe(1);
+    expect(logs(disabled)).toContain(
+      "Offline generation requires an enabled cache",
+    );
+    expect(fetcher).not.toHaveBeenCalled();
   });
   it("distinguishes cached and live repository timings within the same generation", async () => {
     await writeFile(

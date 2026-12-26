@@ -29,6 +29,7 @@ const profile = createProfile(
         description: "A curated list of projects",
         stargazers_count: 10,
         language: null,
+        topics: ["self-hosted", "awesome-list", "self-hosted"],
       },
       numbers: [4, 2],
     },
@@ -36,6 +37,15 @@ const profile = createProfile(
 );
 
 describe("Public Pages snapshot", () => {
+  it("validates the synthetic offline build fixture", async () => {
+    const fixture = JSON.parse(
+      await readFile(
+        new URL("./fixtures/contributions-data.json", import.meta.url),
+        "utf8",
+      ),
+    );
+    expect(v.parse(ProfileSchema, fixture).repositories).toHaveLength(1);
+  });
   it("exports only the validated public display data with language overrides", () => {
     expect(profile).toEqual({
       username: "example",
@@ -46,6 +56,7 @@ describe("Public Pages snapshot", () => {
           mergedPRs: 2,
           language: "Markdown",
           description: "A curated list of projects",
+          topics: ["awesome-list", "self-hosted"],
         },
       ],
     });
@@ -59,6 +70,73 @@ describe("Public Pages snapshot", () => {
       }).success,
     ).toBe(false);
   });
+  it("includes public repository details and applies a YAML override", () => {
+    const config = v.parse(ConfigSchema, {
+      username: "example",
+      languageOverrides: {
+        "awesome-selfhosted/awesome-selfhosted-data": "YAML",
+      },
+    });
+    const repository = {
+      full_name: "awesome-selfhosted/awesome-selfhosted-data",
+      private: false,
+      visibility: "public" as const,
+      description: null,
+      language: "Makefile",
+      stargazers_count: 42,
+      topics: [],
+      license: { name: "MIT License", spdx_id: "MIT" },
+      homepage: "https://example.org/",
+      forks_count: 0,
+      archived: true,
+      pushed_at: "2026-01-02T03:04:05Z",
+    };
+    const result = createProfile(config, [{ repository, numbers: [1] }])
+      .repositories[0];
+    expect(result).toEqual({
+      name: repository.full_name,
+      stars: 42,
+      mergedPRs: 1,
+      language: "YAML",
+      description: null,
+      topics: [],
+      license: "MIT",
+      homepage: "https://example.org/",
+      forks: 0,
+      archived: true,
+      pushedAt: "2026-01-02T03:04:05Z",
+    });
+    for (const spdx_id of [null, "NOASSERTION"]) {
+      const other = createProfile(config, [
+        {
+          repository: {
+            ...repository,
+            license: { name: "Custom license", spdx_id },
+            homepage: "javascript:alert(1)",
+            pushed_at: null,
+          },
+          numbers: [1],
+        },
+      ]).repositories[0];
+      expect(other.license).toBe("Custom license");
+      expect(other.homepage).toBeUndefined();
+      expect(other.pushedAt).toBeUndefined();
+    }
+    const missing = createProfile(config, [
+      {
+        repository: { ...repository, license: null, homepage: "" },
+        numbers: [1],
+      },
+    ]).repositories[0];
+    expect(missing.license).toBeUndefined();
+    expect(missing.homepage).toBeUndefined();
+    expect(
+      v.safeParse(ProfileSchema, {
+        username: "example",
+        repositories: [{ ...result, homepage: "javascript:alert(1)" }],
+      }).success,
+    ).toBe(false);
+  });
   it("accepts older snapshots without descriptions and rejects invalid descriptions", () => {
     const legacy = {
       username: "example",
@@ -69,6 +147,7 @@ describe("Public Pages snapshot", () => {
     expect(
       v.parse(ProfileSchema, legacy).repositories[0].description,
     ).toBeNull();
+    expect(v.parse(ProfileSchema, legacy).repositories[0].topics).toEqual([]);
     expect(
       v.parse(ProfileSchema, {
         ...legacy,
@@ -79,6 +158,14 @@ describe("Public Pages snapshot", () => {
       v.safeParse(ProfileSchema, {
         ...legacy,
         repositories: [{ ...legacy.repositories[0], description: 123 }],
+      }).success,
+    ).toBe(false);
+  });
+  it("rejects malformed topics in the snapshot", () => {
+    expect(
+      v.safeParse(ProfileSchema, {
+        ...profile,
+        repositories: [{ ...profile.repositories[0], topics: [123] }],
       }).success,
     ).toBe(false);
   });

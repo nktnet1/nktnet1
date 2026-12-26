@@ -91,6 +91,11 @@ export const run = async (
       false,
     )
     .option(
+      "--offline",
+      "Use only cached data, including expired entries, without GitHub requests",
+      false,
+    )
+    .option(
       "--allow-empty",
       "Allow replacing the README with an empty contribution list",
       false,
@@ -105,6 +110,9 @@ export const run = async (
           readReadme(parsed.readme),
         ]);
         const credentials = v.parse(EnvSchema, env);
+        if (parsed.offline) {
+          stage("Offline", "Using cached data only (may be stale)");
+        }
         stage("Searching", `merged pull requests for ${config.username}`);
         const token = credentials.GH_TOKEN ?? credentials.GITHUB_TOKEN;
         const client = createClient(
@@ -131,6 +139,7 @@ export const run = async (
           ),
           ttlSeconds: config.cacheTtlSeconds,
           refresh: parsed.refresh,
+          offline: parsed.offline,
           token,
           onHit: (kind) => {
             if (kind === "search") {

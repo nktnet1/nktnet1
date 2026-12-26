@@ -102,6 +102,47 @@ describe("GitHub REST client", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it("defaults missing topics and rejects malformed topics", async () => {
+    const metadata = {
+      full_name: "Other/Example",
+      private: false,
+      visibility: "public",
+      description: null,
+      stargazers_count: 123,
+      language: "TypeScript",
+    };
+    const fetcher = mockFetch()
+      .mockResolvedValueOnce(Response.json(metadata))
+      .mockResolvedValueOnce(Response.json({ ...metadata, topics: [123] }));
+    const client = createClient(fetcher);
+    expect(await client.repository("other/example")).toEqual({
+      ...metadata,
+      topics: [],
+    });
+    await expect(client.repository("other/example")).rejects.toThrow();
+  });
+  it.each([
+    { license: { name: "MIT" } },
+    { homepage: 123 },
+    { forks_count: -1 },
+    { archived: "false" },
+    { pushed_at: "yesterday" },
+  ])("rejects malformed extended metadata (%j)", async (extra) => {
+    const fetcher = mockFetch().mockResolvedValueOnce(
+      Response.json({
+        full_name: "Other/Example",
+        private: false,
+        visibility: "public",
+        description: null,
+        stargazers_count: 123,
+        language: "TypeScript",
+        ...extra,
+      }),
+    );
+    await expect(
+      createClient(fetcher).repository("other/example"),
+    ).rejects.toThrow();
+  });
   it("retrieves and validates repository metadata", async () => {
     const metadata = {
       full_name: "Other/Example",
@@ -110,6 +151,12 @@ describe("GitHub REST client", () => {
       description: null,
       stargazers_count: 123,
       language: "TypeScript",
+      topics: ["typescript", "web-framework"],
+      license: { name: "MIT License", spdx_id: "MIT" },
+      homepage: "https://example.org/",
+      forks_count: 12,
+      archived: true,
+      pushed_at: "2026-01-02T03:04:05Z",
     };
     const fetcher = mockFetch().mockResolvedValueOnce(
       Response.json({ ...metadata, extra: true }),

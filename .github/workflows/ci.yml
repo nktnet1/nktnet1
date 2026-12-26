@@ -34,4 +34,7 @@ jobs:
           LEFTHOOK: "0"
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm verify
-      - run: pnpm pages:build
+      - name: Build Pages with offline fixture
+        run: |
+          cp tests/fixtures/contributions-data.json contributions-data.json
+          pnpm pages:build

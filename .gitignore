@@ -13,3 +13,5 @@ coverage/
 **/.cache/github-contributions/
 
 dist/
+
+/contributions-data.json

@@ -28,6 +28,7 @@ interface CacheOptions {
   directory: string;
   ttlSeconds: number;
   refresh: boolean;
+  offline?: boolean;
   token: string | undefined;
   onHit: (kind: "search" | "repository", ageMs: number) => void;
   onWarning: () => void;
@@ -38,6 +39,11 @@ export const cacheClient = (
   options: CacheOptions,
 ): GitHubClient => {
   if (options.ttlSeconds === 0) {
+    if (options.offline) {
+      throw new Error(
+        "Offline generation requires an enabled cache (cacheTtlSeconds > 0).",
+      );
+    }
     return client;
   }
   // Scope entries to the credential without persisting the credential itself.
@@ -51,7 +57,14 @@ export const cacheClient = (
     fetchValue: () => Promise<T>,
   ): Promise<T> => {
     const name = createHash("sha256")
-      .update(JSON.stringify([scope, kind, key.toLowerCase()]))
+      .update(
+        JSON.stringify([
+          scope,
+          kind,
+          key.toLowerCase(),
+          ...(kind === "repository" ? [3] : []),
+        ]),
+      )
       .digest("hex");
     const path = join(options.directory, `${name}.json`);
     const entrySchema = v.strictObject({
@@ -64,12 +77,20 @@ export const cacheClient = (
         const entry = v.safeParse(entrySchema, parseJson(text));
         if (entry.success) {
           const age = Date.now() - entry.output.storedAt;
-          if (age >= 0 && age < options.ttlSeconds * 1000) {
+          if (
+            age >= 0 &&
+            (options.offline || age < options.ttlSeconds * 1000)
+          ) {
             options.onHit(kind, age);
             return entry.output.data;
           }
         }
       }
+    }
+    if (options.offline) {
+      throw new Error(
+        `Offline cache miss for ${kind}: ${key}. Run generation online to populate the cache.`,
+      );
     }
     const data = await fetchValue();
     const checked = v.safeParse(entrySchema, { storedAt: Date.now(), data });

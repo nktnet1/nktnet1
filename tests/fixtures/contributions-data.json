@@ -1,0 +1,18 @@
+{
+  "username": "example",
+  "repositories": [
+    {
+      "name": "owner/example",
+      "stars": 100,
+      "mergedPRs": 2,
+      "language": "TypeScript",
+      "description": "Synthetic fixture for offline builds",
+      "topics": ["example", "typescript"],
+      "license": "MIT",
+      "homepage": "https://example.org/",
+      "forks": 3,
+      "archived": false,
+      "pushedAt": "2026-01-02T03:04:05Z"
+    }
+  ]
+}
