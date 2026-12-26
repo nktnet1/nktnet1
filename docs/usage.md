@@ -94,8 +94,9 @@ defaults shown below. The names in the lists are examples. The checked-in
 | `maxPRLinks`          | Integer from 0 to 100; max individual PR links per repository, with highest PR numbers first. The linked total always opens the full merged-PR search. |
 
 The profile configuration uses a 100-star minimum, with exceptions for
-`Dokploy/website` and `gotenberg/gotenberg.dev`. Explicit repository and owner
-exclusions are permanent until removed from the config. Star exceptions cannot
+`Dokploy/website`, `gotenberg/gotenberg.dev`, `xabd/PrivacyScanner` and
+`arduoi/extensions`. Explicit repository and owner exclusions are permanent until
+removed from the config. Star exceptions cannot
 override ownership, visibility, explicit exclusions or `minimumMergedPRs`.
 Use canonical repository names (after any GitHub rename) for star exceptions.
 Self-promotional PRs are curated via repository exclusions. The generator does
