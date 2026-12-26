@@ -233,7 +233,7 @@ describe("CLI", () => {
       })
       .mockImplementationOnce(async () => {
         expect(logs(io)).toMatch(
-          / {2}\[1\/2\] other\/example \(\d+\.\d{2}s\) \| stars: 10 \| PRs: 100 \| score: 5\.05 \| lang: TypeScript \| Included \(meets thresholds\)\n/,
+          / {2}\[1\/2\] other\/example \(\d+\.\d{2}s\) \| stars: 10 \| PRs: 100 \| score: 5\.05 \| lang: TypeScript \| Included\n/,
         );
         expect(logs(io)).toContain("  [2/2] other/second");
         return Response.json({
@@ -243,17 +243,62 @@ describe("CLI", () => {
       });
     expect(await run(args("generate"), {}, fetcher, io)).toBe(0);
     expect(logs(io)).toMatch(
-      / {2}\[2\/2\] other\/second \(\d+\.\d{2}s\) \| stars: 10 \| PRs: 1 \| score: 1\.64 \| lang: TypeScript \| Included \(meets thresholds\)\n/,
+      / {2}\[2\/2\] other\/second \(\d+\.\d{2}s\) \| stars: 10 \| PRs: 1 \| score: 1\.64 \| lang: TypeScript \| Included\n/,
     );
     expect(logs(io)).toContain(
       "Rendering 2 matching repositories, 101 merged PRs",
     );
     expect(logs(io)).toMatch(/Total time: \d+\.\d{2}s\n/);
     expect(logs(io)).toContain("Preview ready");
+    expect(logs(io)).not.toContain("meets thresholds");
     expect(io.out).toHaveBeenCalledTimes(1);
     expect(io.out.mock.calls[0][0]).toMatch(/^\*\*2 repositories\*\*/);
     expect(logs(io)).not.toContain("Formatting");
     expect(await readFile(readmePath, "utf8")).toBe(original);
+  });
+  it("aligns progress counters and selectively colours metadata on stderr", async () => {
+    const io = output();
+    const names = Array.from(
+      { length: 10 },
+      (_, index) => `other/repo-${index + 1}`,
+    );
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      Response.json({
+        total_count: names.length,
+        incomplete_results: false,
+        items: names.map((name) => ({
+          repository_url: `https://api.github.com/repos/${name}`,
+          number: 1,
+        })),
+      }),
+    );
+    for (const name of names) {
+      fetcher.mockResolvedValueOnce(
+        Response.json({
+          ...(await metadata().json()),
+          full_name: name,
+        }),
+      );
+    }
+    vi.stubEnv("FORCE_COLOR", "1");
+    try {
+      expect(await run(args("generate"), {}, fetcher, io)).toBe(0);
+      const raw = io.err.mock.calls.flat().join("");
+      expect(raw).toContain(
+        "\x1b[90m[ 1/10]\x1b[39m \x1b[1mother/repo-1\x1b[22m",
+      );
+      expect(raw).toContain(
+        "\x1b[90m[10/10]\x1b[39m \x1b[1mother/repo-10\x1b[22m",
+      );
+      expect(raw).toContain("\x1b[90mstars:\x1b[39m \x1b[36m10\x1b[39m");
+      expect(raw).toContain("\x1b[90mPRs:\x1b[39m \x1b[36m1\x1b[39m");
+      expect(raw).toContain("\x1b[90mscore:\x1b[39m \x1b[35m1.64\x1b[39m");
+      expect(raw).toContain("\x1b[32mIncluded\x1b[39m\n");
+      expect(raw).not.toContain("meets thresholds");
+      expect(io.out.mock.calls.flat().join("")).not.toContain("\x1b[");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
   it("reports filtering reasons, skipped metadata, renamed repositories and ranking priority", async () => {
     const io = output();

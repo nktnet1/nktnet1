@@ -61,8 +61,10 @@ APIs and `util.styleText`, with Commander and Valibot.
    Progress is written to stderr as search pages and repository metadata are
    fetched, with elapsed times for individual search pages and repository requests.
    Each completed metadata request reports stars, merged PR count, weighted score,
-   primary language,
-   inclusion or exclusion with its reason, and low-priority status when relevant.
+   primary language, and inclusion or exclusion status. Reasons are shown for
+   exclusions and star exceptions only, with a separate low-priority marker.
+   Progress counters align, repository names are emphasised, and metric values
+   and statuses use selective colour on supported terminals.
    Repositories excluded by name or owner before fetching are marked as skipped
    without an API request. For renamed repositories, counts and decisions reflect
    the canonical group collected so far and are recalculated after all aliases

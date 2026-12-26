@@ -21,6 +21,15 @@ export interface Output {
 
 const duration = (elapsedMs: number) => `${(elapsedMs / 1000).toFixed(2)}s`;
 const count = new Intl.NumberFormat("en-US");
+const colour = (format: Parameters<typeof styleText>[0], text: string) =>
+  styleText(format, text, { stream: process.stderr });
+const position = (current: number, total: number) =>
+  `[${String(current).padStart(String(total).length)}/${total}]`;
+const metric = (
+  label: string,
+  value: string,
+  format: "cyan" | "magenta" | "gray" = "cyan",
+) => `${colour("gray", `${label}:`)} ${colour(format, value)}`;
 
 export const run = async (
   argv: string[],
@@ -28,6 +37,7 @@ export const run = async (
   fetcher: typeof fetch,
   io: Output,
 ): Promise<number> => {
+  const separator = colour("gray", " | ");
   const program = new Command();
   program
     .name("github-contributions")
@@ -41,11 +51,11 @@ export const run = async (
       .option("-c, --config <path>", "Configuration JSON", "contributions.json")
       .option("-r, --readme <path>", "Profile README", "README.md");
   const stage = (label: string, detail: string) =>
-    io.err(`\n${styleText("cyan", label)} ${detail}\n`);
+    io.err(`\n${colour("cyan", label)} ${detail}\n`);
   const timing = (elapsedMs: number) =>
-    styleText("gray", `(${duration(elapsedMs)})`);
+    colour("gray", `(${duration(elapsedMs)})`);
   const step = (label: string, detail: string) =>
-    io.err(`  ${styleText("gray", label)} ${detail}`);
+    io.err(`  ${colour("gray", label)} ${detail}`);
   paths(
     program
       .command("validate")
@@ -59,7 +69,7 @@ export const run = async (
     });
     await readConfig(parsed.config);
     await readReadme(parsed.readme);
-    io.err(`Configuration and README are ${styleText("green", "valid")}.\n`);
+    io.err(`Configuration and README are ${colour("green", "valid")}.\n`);
   });
   paths(
     program
@@ -95,8 +105,8 @@ export const run = async (
           token,
           (page, pages, fetched, total, elapsedMs) => {
             step(
-              `[${page}/${pages}]`,
-              `${fetched}/${total} merged PRs fetched ${timing(elapsedMs)}\n`,
+              position(page, pages),
+              `${colour("cyan", `${count.format(fetched)}/${count.format(total)}`)} merged PRs fetched ${timing(elapsedMs)}\n`,
             );
           },
         );
@@ -110,7 +120,7 @@ export const run = async (
           refresh: parsed.refresh,
           token,
           onHit: (kind, ageMs) => {
-            const hit = `${styleText("gray", "[cache]")} ${styleText("gray", `(${duration(ageMs)} old)`)}`;
+            const hit = `${colour("gray", "[cache]")} ${colour("gray", `(${duration(ageMs)} old)`)}`;
             if (kind === "search") {
               io.err(`  ${hit} merged PR search\n`);
             } else {
@@ -119,7 +129,7 @@ export const run = async (
           },
           onWarning: () =>
             io.err(
-              `\n  ${styleText("yellow", "Warning:")} could not write local cache\n`,
+              `\n  ${colour("yellow", "Warning:")} could not write local cache\n`,
             ),
         });
         const items = await collect(config, cached, (progress) => {
@@ -127,7 +137,11 @@ export const run = async (
             case "skipped":
               step(
                 "[skip]",
-                `${progress.name} | PRs: ${count.format(progress.mergedPRs)} | ${styleText("yellow", "Excluded")} (${progress.reason}, metadata skipped)\n`,
+                `${[
+                  colour("bold", progress.name),
+                  metric("PRs", count.format(progress.mergedPRs)),
+                  `${colour("yellow", "Excluded")} ${colour("gray", `(${progress.reason}, metadata skipped)`)}`,
+                ].join(separator)}\n`,
               );
               break;
             case "started":
@@ -137,25 +151,32 @@ export const run = async (
                   `metadata for ${progress.total} repositories`,
                 );
               }
-              step(`[${progress.current}/${progress.total}]`, progress.name);
+              step(
+                position(progress.current, progress.total),
+                colour("bold", progress.name),
+              );
               break;
             case "failed":
               io.err(
-                ` ${timing(progress.elapsedMs)} | ${styleText("red", "Failed")}\n`,
+                ` ${timing(progress.elapsedMs)}${separator}${colour("red", "Failed")}\n`,
               );
               break;
             case "completed": {
               const { decision, deprioritized } = progress;
               const status = decision.included
-                ? styleText("green", "Included")
-                : styleText("yellow", "Excluded");
+                ? colour("green", "Included")
+                : colour("yellow", "Excluded");
+              const reason =
+                decision.included && decision.reason === "meets thresholds"
+                  ? ""
+                  : ` ${colour("gray", `(${decision.reason})`)}`;
               const priority =
                 decision.included && deprioritized
-                  ? ` | ${styleText("yellow", "Low priority")}`
+                  ? `${separator}${colour("magenta", "Low priority")}`
                   : "";
               const alias =
                 progress.canonicalName !== progress.name
-                  ? ` -> ${progress.canonicalName}`
+                  ? ` ${colour("gray", "->")} ${colour("bold", progress.canonicalName)}`
                   : "";
               const language =
                 progress.language === null
@@ -163,8 +184,19 @@ export const run = async (
                   : stripVTControlCharacters(progress.language)
                       .replace(/\s+/g, " ")
                       .trim();
+              const details = [
+                metric("stars", count.format(progress.stars)),
+                metric("PRs", count.format(progress.mergedPRs)),
+                metric("score", progress.score.toFixed(2), "magenta"),
+                metric(
+                  "lang",
+                  language,
+                  progress.language === null ? "gray" : "cyan",
+                ),
+                `${status}${reason}${priority}`,
+              ];
               io.err(
-                `${alias} ${timing(progress.elapsedMs)} | stars: ${count.format(progress.stars)} | PRs: ${count.format(progress.mergedPRs)} | score: ${progress.score.toFixed(2)} | lang: ${language} | ${status} (${decision.reason})${priority}\n`,
+                `${alias} ${timing(progress.elapsedMs)}${separator}${details.join(separator)}\n`,
               );
               break;
             }
@@ -176,7 +208,7 @@ export const run = async (
         );
         stage(
           "Rendering",
-          `${items.length} matching repositories, ${totalPRs} merged PRs`,
+          `${colour("cyan", count.format(items.length))} matching repositories, ${colour("cyan", count.format(totalPRs))} merged PRs`,
         );
         const markdown = render(config, items);
         if (parsed.write) {
@@ -192,16 +224,16 @@ export const run = async (
           const changed = await writeReadme(parsed.readme, before, formatted);
           io.err(
             changed
-              ? `\n${styleText("green", "Updated")} ${items.length} repositories.\n`
-              : `\nREADME already ${styleText("green", "up to date")}.\n`,
+              ? `\n${colour("green", "Updated")} ${items.length} repositories.\n`
+              : `\nREADME already ${colour("green", "up to date")}.\n`,
           );
         } else {
-          io.err(`\n${styleText("green", "Preview ready")}.\n`);
+          io.err(`\n${colour("green", "Preview ready")}.\n`);
           io.out(`${markdown}\n`);
         }
       } finally {
         io.err(
-          `\n${styleText("cyan", "Total time:")} ${duration(performance.now() - started)}\n\n`,
+          `\n${colour("cyan", "Total time:")} ${colour("bold", duration(performance.now() - started))}\n\n`,
         );
       }
     });
@@ -213,9 +245,7 @@ export const run = async (
       return error.exitCode;
     }
     const message = error instanceof Error ? error.message : String(error);
-    io.err(
-      `${styleText("red", "Error:")} ${stripVTControlCharacters(message)}\n`,
-    );
+    io.err(`${colour("red", "Error:")} ${stripVTControlCharacters(message)}\n`);
     return 1;
   }
 };
