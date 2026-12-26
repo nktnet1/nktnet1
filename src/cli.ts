@@ -190,7 +190,7 @@ export const run = async (
                   : ` ${colour("gray", `(${decision.reason})`)}`;
               const priority =
                 decision.included && progress.priority !== 0
-                  ? `${separator}${colour("magenta", progress.priority === 2 ? "Low priority" : "Secondary priority")}`
+                  ? `${separator}${colour("magenta", progress.priority === 3 ? "Low priority" : progress.priority === 2 ? "Documentation priority" : "Secondary priority")}`
                   : "";
               const alias =
                 progress.canonicalName !== progress.name

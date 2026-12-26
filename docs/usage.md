@@ -63,8 +63,8 @@ APIs and `util.styleText`, with Commander and Valibot.
    fetched, with elapsed times for live search pages and repository requests.
    Each repository has a heading with its status and an indented line of metrics:
    stars, merged PR count, weighted score and primary language. Reasons are shown for
-   exclusions and star exceptions only, with separate markers for secondary and
-   low priority.
+   exclusions and star exceptions only, with separate markers for secondary,
+   documentation and low priority.
    Progress counters align, repository names are emphasised, and metric values
    and statuses use selective colour on supported terminals.
    Repositories excluded by name or owner before fetching are marked as skipped
@@ -101,7 +101,8 @@ defaults shown below. The names in the lists are examples. The checked-in
   "excludeOwners": ["example-owner"],
   "minimumStars": 0,
   "includeRepositories": ["example-org/docs"],
-  "secondaryRepositories": ["example-org/docs"],
+  "secondaryRepositories": ["example-org/types"],
+  "documentationRepositories": ["example-org/docs"],
   "deprioritizedRepositories": ["example-org/curated-list"],
   "minimumMergedPRs": 1,
   "sortBy": "weighted",
@@ -122,7 +123,8 @@ defaults shown below. The names in the lists are examples. The checked-in
 | `excludeOwners`             | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown. |
 | `minimumStars`              | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                        |
 | `includeRepositories`       | Case-insensitive exact `owner/repo` names exempt from the star threshold only, such as official companion repositories.               |
-| `secondaryRepositories`     | Case-insensitive exact `owner/repo` names to place below regular repositories but above the final tier (default `[]`).                |
+| `secondaryRepositories`     | Case-insensitive exact `owner/repo` names to place below regular repositories but above documentation (default `[]`).                 |
+| `documentationRepositories` | Case-insensitive exact `owner/repo` names to place below secondary repositories but above the final tier (default `[]`).              |
 | `deprioritizedRepositories` | Case-insensitive exact `owner/repo` names to place below all other matching repositories, regardless of sorting mode (default `[]`).  |
 | `minimumMergedPRs`          | Positive integer; repositories below this count are omitted.                                                                          |
 | `sortBy`                    | `weighted` (default), `stars`, `contributions`, or `name`. Numeric sorts are descending, with alphabetical tie-breaks.                |
@@ -140,12 +142,14 @@ removed from the config. Low-star repositories need no explicit exclusion unless
 they should stay hidden even after reaching the threshold. Star exceptions cannot
 override ownership, visibility, explicit exclusions or `minimumMergedPRs`.
 Use canonical repository names (after any GitHub rename) for star exceptions.
-Selected documentation and type-definition repositories are placed in the
-intermediate tier via `secondaryRepositories`. Curated lists and resource
-indexes are retained but placed at the bottom via `deprioritizedRepositories`,
-including listings of your own projects. Both settings affect ordering and
-collapse those repositories in the README, but do not bypass any filters.
-A repository listed in both belongs to the final tier.
+Selected type-definition and starter repositories are placed in the
+secondary tier via `secondaryRepositories`. Documentation and website
+repositories form a separate tier via `documentationRepositories`. Curated lists
+and resource indexes are retained but placed at the bottom via
+`deprioritizedRepositories`, including listings of your own projects. These
+settings affect ordering and collapse those repositories in the README, but do
+not bypass any filters. A repository listed in multiple tiers belongs to the
+lowest applicable tier.
 The generator does not attempt to infer the type of contribution or ownership
 of projects mentioned within PRs. Small test and bug-report repositories are
 left to the star threshold rather than listed individually.
@@ -153,9 +157,10 @@ left to the star threshold rather than listed individually.
 The profile shows a total repository and merged PR count, an interactive view
 link when `pagesUrl` is configured, and a compact Markdown table with repository
 links, linked merged PR counts, dynamic star badges and primary-language badges
-(when enabled). Secondary and deprioritised repositories appear in a separate
-collapsed "More contributions" section, in their existing order. The totals
-include every matching repository, and the interactive site still lists them all.
+(when enabled). Secondary, documentation and deprioritised repositories appear
+in separate labelled tables inside a collapsed "More contributions" section.
+Empty groups are omitted. The totals include every matching repository, and the
+interactive site still lists them all.
 The generator omits the collapsed section when there are no lower-priority
 matches and omits the main table when every match is lower priority.
 The default `weighted` ordering balances repository popularity with contribution
@@ -164,9 +169,9 @@ reduce the influence of outliers, and merged PRs receive twice the weight of
 stars in log space. This is a ranking heuristic, not a measure of contribution
 quality. The score is shown in the CLI log, not the profile. Use `stars`,
 `contributions` or `name` for alternative orderings. The generator orders regular
-repositories first, then secondary repositories, then deprioritized repositories,
+repositories first, then secondary, documentation and deprioritised repositories,
 using the selected sorting method within each tier. Use canonical repository
-names (after any GitHub rename) in both priority lists. Remove `previewLimit` from
+names (after any GitHub rename) in all priority lists. Remove `previewLimit` from
 any older custom config.
 
 [Shields.io star badges](https://shields.io/badges/git-hub-repo-stars) update

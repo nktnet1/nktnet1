@@ -173,7 +173,55 @@ describe("collect", () => {
     },
   );
 
-  it.each(["secondaryRepositories", "deprioritizedRepositories"])(
+  it.each(["weighted", "stars", "contributions", "name"])(
+    "ranks documentation below secondary and above deprioritized repositories when sorting by %s",
+    async (sortBy) => {
+      const items = await collect(
+        config({
+          ...exclusions,
+          sortBy,
+          secondaryRepositories: ["OTHER/ALPHA", "other/BETA", "other/Gamma"],
+          documentationRepositories: ["OTHER/BETA", "other/gamma"],
+          deprioritizedRepositories: ["other/GAMMA"],
+        }),
+        fixture(),
+      );
+      expect(items.map(({ repository }) => repository.full_name)).toEqual([
+        "other/delta",
+        "other/Alpha",
+        "other/Beta",
+        "other/Gamma",
+      ]);
+    },
+  );
+
+  it.each(["weighted", "stars", "contributions", "name"])(
+    "preserves sorting within the documentation tier when sorting by %s",
+    async (sortBy) => {
+      const items = await collect(
+        config({
+          ...exclusions,
+          sortBy,
+          secondaryRepositories: ["other/Gamma"],
+          documentationRepositories: ["other/Alpha", "other/Beta"],
+        }),
+        fixture(),
+      );
+      expect(items.map(({ repository }) => repository.full_name)).toEqual([
+        "other/delta",
+        "other/Gamma",
+        ...(sortBy === "weighted" || sortBy === "stars"
+          ? ["other/Beta", "other/Alpha"]
+          : ["other/Alpha", "other/Beta"]),
+      ]);
+    },
+  );
+
+  it.each([
+    "secondaryRepositories",
+    "documentationRepositories",
+    "deprioritizedRepositories",
+  ])(
     "keeps star exceptions and exclusions independent of %s",
     async (priorityList) => {
       const items = await collect(
@@ -463,16 +511,17 @@ describe("render", () => {
     expect(result).not.toContain("<details>");
   });
 
-  it("collapses both lower-priority tiers without changing counts, columns or order within each group", () => {
+  it("collapses and labels the lower-priority tiers without changing counts, columns or order within each group", () => {
     const items = [
       { repository: repository("other/first"), numbers: [2, 1] },
       { repository: repository("other/second"), numbers: [3] },
+      { repository: repository("other/list"), numbers: [7] },
       {
         repository: repository("other/Docs", 0, { language: "Markdown" }),
         numbers: [4],
       },
       { repository: repository("other/types"), numbers: [6, 5] },
-      { repository: repository("other/list"), numbers: [7] },
+      { repository: repository("other/guide"), numbers: [8] },
     ];
     const settings = {
       showLanguage: true,
@@ -483,42 +532,58 @@ describe("render", () => {
       config({
         ...settings,
         secondaryRepositories: ["OTHER/DOCS", "other/types"],
-        deprioritizedRepositories: ["other/types", "OTHER/LIST"],
+        documentationRepositories: ["other/Docs", "other/guide", "other/list"],
+        deprioritizedRepositories: ["OTHER/LIST"],
       }),
       items,
     );
-    const visible = render(config(settings), items.slice(0, 2)).split(
-      "\n\n",
-    )[1];
-    const collapsed = render(config(settings), items.slice(2)).split("\n\n")[1];
+    const table = (rows: typeof items) =>
+      render(config(settings), rows).split("\n\n")[1];
     expect(result).toBe(
       [
-        "**5 external repositories** &middot; **7 merged PRs**",
-        visible,
-        `<details>\n<summary>More contributions</summary>\n\n${collapsed}\n\n</details>`,
+        "**6 external repositories** &middot; **8 merged PRs**",
+        table(items.slice(0, 2)),
+        "<details>\n<summary>More contributions</summary>",
+        "**Secondary contributions**",
+        table([items[4]]),
+        "**Documentation**",
+        table([items[3], items[5]]),
+        "**Other contributions**",
+        table([items[2]]),
+        "</details>",
       ].join("\n\n"),
     );
   });
 
-  it("omits the main table when every repository is lower priority", () => {
-    const items = [{ repository: repository("other/docs"), numbers: [1] }];
-    const original = render(config(), items);
-    const result = render(
-      config({ secondaryRepositories: ["other/docs"] }),
-      items,
-    );
-    expect(result).toBe(
-      `${original.replace(
-        "\n\n",
-        "\n\n<details>\n<summary>More contributions</summary>\n\n",
-      )}\n\n</details>`,
-    );
-  });
+  it.each([
+    ["secondaryRepositories", "Secondary contributions"],
+    ["documentationRepositories", "Documentation"],
+    ["deprioritizedRepositories", "Other contributions"],
+  ])(
+    "omits the main table and empty groups when every repository is in %s",
+    (priorityList, title) => {
+      const items = [{ repository: repository("other/docs"), numbers: [1] }];
+      const original = render(config(), items);
+      const result = render(config({ [priorityList]: ["other/docs"] }), items);
+      expect(result).toBe(
+        `${original.replace(
+          "\n\n",
+          `\n\n<details>\n<summary>More contributions</summary>\n\n**${title}**\n\n`,
+        )}\n\n</details>`,
+      );
+    },
+  );
 
   it("does not add a collapsed section for unmatched priority entries", () => {
     const items = [{ repository: repository("other/repo"), numbers: [1] }];
     expect(
-      render(config({ deprioritizedRepositories: ["other/missing"] }), items),
+      render(
+        config({
+          documentationRepositories: ["other/docs"],
+          deprioritizedRepositories: ["other/missing"],
+        }),
+        items,
+      ),
     ).toBe(render(config(), items));
   });
 

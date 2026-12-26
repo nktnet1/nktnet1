@@ -155,7 +155,8 @@ describe("CLI", () => {
       JSON.stringify({
         username: "nktnet1",
         pagesUrl,
-        secondaryRepositories: ["other/docs"],
+        secondaryRepositories: ["other/types"],
+        documentationRepositories: ["other/docs"],
         deprioritizedRepositories: ["other/list"],
       }),
     );
@@ -163,16 +164,16 @@ describe("CLI", () => {
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
         Response.json({
-          total_count: 3,
+          total_count: 4,
           incomplete_results: false,
-          items: ["example", "docs", "list"].map((name, index) => ({
+          items: ["example", "types", "docs", "list"].map((name, index) => ({
             repository_url: `https://api.github.com/repos/other/${name}`,
             number: index + 1,
           })),
         }),
       )
       .mockResolvedValueOnce(metadata());
-    for (const name of ["docs", "list"]) {
+    for (const name of ["types", "docs", "list"]) {
       fetcher.mockResolvedValueOnce(
         Response.json({
           full_name: `other/${name}`,
@@ -191,17 +192,29 @@ describe("CLI", () => {
     const after = await readFile(readmePath, "utf8");
     expect(after).toContain(`Interactive view: <${pagesUrl}>`);
     expect(after).toContain(
-      "**3 external repositories** &middot; **3 merged PRs**",
+      "**4 external repositories** &middot; **4 merged PRs**",
     );
     const [visible, collapsed] = after.split("<details>");
     expect(visible).toContain("[other/example]");
+    expect(visible).not.toContain("[other/types]");
     expect(visible).not.toContain("[other/docs]");
     expect(visible).not.toContain("[other/list]");
     expect(collapsed).toMatch(
-      /<summary>More contributions<\/summary>\n\n\| Repository/,
+      /<summary>More contributions<\/summary>\n\n\*\*Secondary contributions\*\*\n\n\| Repository/,
     );
-    expect(collapsed).toContain("[other/docs]");
-    expect(collapsed).toContain("[other/list]");
+    const [secondary, remaining] = collapsed.split("**Documentation**");
+    const [documentation, deprioritized] = remaining.split(
+      "**Other contributions**",
+    );
+    expect(secondary).toContain("[other/types]");
+    expect(secondary).not.toContain("[other/docs]");
+    expect(secondary).not.toContain("[other/list]");
+    expect(documentation).toContain("[other/docs]");
+    expect(documentation).not.toContain("[other/types]");
+    expect(documentation).not.toContain("[other/list]");
+    expect(deprioritized).toContain("[other/list]");
+    expect(deprioritized).not.toContain("[other/types]");
+    expect(deprioritized).not.toContain("[other/docs]");
     expect(collapsed).not.toContain("[other/example]");
     expect(collapsed).toMatch(/\n\n<\/details>/);
     const dataPath = join(directory, "contributions-data.json");
@@ -209,6 +222,7 @@ describe("CLI", () => {
     expect(JSON.parse(snapshot)).toMatchObject({
       repositories: [
         { name: "other/example" },
+        { name: "other/types" },
         { name: "other/docs" },
         { name: "other/list" },
       ],
@@ -595,20 +609,26 @@ describe("CLI", () => {
     );
     expect(await readFile(readmePath, "utf8")).toBe(original);
   });
-  it("reports secondary priority for included repositories", async () => {
-    const io = output();
-    await writeFile(
-      configPath,
-      JSON.stringify({
-        username: "nktnet1",
-        secondaryRepositories: ["OTHER/EXAMPLE"],
-      }),
-    );
-    expect(await run(args("generate"), {}, fetchFixture(), io)).toBe(0);
-    expect(logs(io)).toMatch(
-      /other\/example .* \| Included \| Secondary priority/,
-    );
-  });
+  it.each([
+    ["secondaryRepositories", "Secondary priority"],
+    ["documentationRepositories", "Documentation priority"],
+  ])(
+    "reports %s priority for included repositories",
+    async (priorityList, label) => {
+      const io = output();
+      await writeFile(
+        configPath,
+        JSON.stringify({
+          username: "nktnet1",
+          [priorityList]: ["OTHER/EXAMPLE"],
+        }),
+      );
+      expect(await run(args("generate"), {}, fetchFixture(), io)).toBe(0);
+      expect(logs(io)).toMatch(
+        new RegExp(`other/example .* \\| Included \\| ${label}`),
+      );
+    },
+  );
   it("does not write if the formatter fails", async () => {
     const io = output();
     const path = join(directory, "README.json");

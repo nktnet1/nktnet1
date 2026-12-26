@@ -13,6 +13,11 @@
   ],
   "secondaryRepositories": [
     "DefinitelyTyped/DefinitelyTyped",
+    "honojs/starter"
+  ],
+  "documentationRepositories": [
+    "gotenberg/gotenberg.dev",
+    "Dokploy/website",
     "coollabsio/coolify-docs",
     "hyprwm/hyprland-wiki",
     "actualbudget/docs"

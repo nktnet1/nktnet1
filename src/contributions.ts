@@ -17,6 +17,31 @@ type Decision =
   | { included: true; reason: "meets thresholds" | "star exception" }
   | { included: false; reason: string };
 
+type Priority = 0 | 1 | 2 | 3;
+
+const createPriorityLookup = (config: Config) => {
+  const secondary = new Set(
+    config.secondaryRepositories.map((name) => name.toLowerCase()),
+  );
+  const documentation = new Set(
+    config.documentationRepositories.map((name) => name.toLowerCase()),
+  );
+  const deprioritized = new Set(
+    config.deprioritizedRepositories.map((name) => name.toLowerCase()),
+  );
+  // Lower priority wins when a repository appears in multiple lists.
+  return (name: string): Priority => {
+    const key = name.toLowerCase();
+    return deprioritized.has(key)
+      ? 3
+      : documentation.has(key)
+        ? 2
+        : secondary.has(key)
+          ? 1
+          : 0;
+  };
+};
+
 type RequestProgress = { current: number; total: number; name: string };
 
 export type RepositoryProgress =
@@ -32,7 +57,7 @@ export type RepositoryProgress =
       mergedPRs: number;
       score: number;
       decision: Decision;
-      priority: 0 | 1 | 2;
+      priority: Priority;
     });
 
 export const collect = async (
@@ -50,15 +75,7 @@ export const collect = async (
   const included = new Set(
     config.includeRepositories.map((name) => name.toLowerCase()),
   );
-  const secondary = new Set(
-    config.secondaryRepositories.map((name) => name.toLowerCase()),
-  );
-  const deprioritized = new Set(
-    config.deprioritizedRepositories.map((name) => name.toLowerCase()),
-  );
-  // Lower priority wins if a repository appears in both lists.
-  const priorityFor = (key: string) =>
-    deprioritized.has(key) ? 2 : secondary.has(key) ? 1 : 0;
+  const priorityFor = createPriorityLookup(config);
   const exclusionReason = (name: string) => {
     const key = name.toLowerCase();
     const repositoryOwner = key.split("/")[0];
@@ -165,8 +182,8 @@ export const collect = async (
     .filter((item) => thresholdDecision(item).included)
     .sort((a, b) => {
       const priority =
-        priorityFor(a.repository.full_name.toLowerCase()) -
-        priorityFor(b.repository.full_name.toLowerCase());
+        priorityFor(a.repository.full_name) -
+        priorityFor(b.repository.full_name);
       if (priority !== 0) {
         return priority;
       }
@@ -237,13 +254,13 @@ export const render = (config: Config, items: Contribution[]): string => {
     alignment.push(":---");
   }
   const row = (cells: string[]) => `| ${cells.join(" | ")} |`;
-  const collapsed = new Set(
-    [...config.secondaryRepositories, ...config.deprioritizedRepositories].map(
-      (name) => name.toLowerCase(),
-    ),
-  );
-  const visibleRows: string[] = [];
-  const collapsedRows: string[] = [];
+  const priorityFor = createPriorityLookup(config);
+  const rowsByPriority: [string[], string[], string[], string[]] = [
+    [],
+    [],
+    [],
+    [],
+  ];
   for (const { repository, numbers } of items) {
     const url = `https://github.com/${repository.full_name}`;
     const query = new URLSearchParams({
@@ -277,10 +294,7 @@ export const render = (config: Config, items: Contribution[]): string => {
           .join(", "),
       );
     }
-    const rows = collapsed.has(repository.full_name.toLowerCase())
-      ? collapsedRows
-      : visibleRows;
-    rows.push(row(cells));
+    rowsByPriority[priorityFor(repository.full_name)].push(row(cells));
   }
   const table = (rows: string[]) =>
     [row(headings), row(alignment), ...rows].join("\n");
@@ -290,16 +304,25 @@ export const render = (config: Config, items: Contribution[]): string => {
   );
   const summary = `**${formatCount.format(items.length)} external ${items.length === 1 ? "repository" : "repositories"}** &middot; **${formatCount.format(totalPRs)} merged ${totalPRs === 1 ? "PR" : "PRs"}**`;
   const sections = [summary, ...pagesLink];
+  const [visibleRows, secondaryRows, documentationRows, deprioritizedRows] =
+    rowsByPriority;
   if (visibleRows.length > 0) {
     sections.push(table(visibleRows));
   }
-  if (collapsedRows.length > 0) {
+  const collapsedSections = [
+    { title: "Secondary contributions", rows: secondaryRows },
+    { title: "Documentation", rows: documentationRows },
+    { title: "Other contributions", rows: deprioritizedRows },
+  ]
+    .filter(({ rows }) => rows.length > 0)
+    .map(({ title, rows }) => `**${title}**\n\n${table(rows)}`);
+  if (collapsedSections.length > 0) {
     sections.push(
       [
         "<details>",
         "<summary>More contributions</summary>",
         "",
-        table(collapsedRows),
+        collapsedSections.join("\n\n"),
         "",
         "</details>",
       ].join("\n"),
