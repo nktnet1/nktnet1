@@ -151,22 +151,47 @@ describe("collect", () => {
     },
   );
 
-  it("keeps star exceptions and exclusions independent of ranking priority", async () => {
-    const items = await collect(
-      config({
-        ...exclusions,
-        minimumStars: 50,
-        includeRepositories: ["other/Alpha", "other/skip"],
-        deprioritizedRepositories: ["other/Alpha", "other/delta", "other/skip"],
-      }),
-      fixture(),
-    );
-    expect(items.map((item) => item.repository.full_name)).toEqual([
-      "other/Beta",
-      "other/Gamma",
-      "other/Alpha",
-    ]);
-  });
+  it.each(["weighted", "stars", "contributions", "name"])(
+    "ranks secondary repositories between normal and low priority when sorting by %s",
+    async (sortBy) => {
+      const items = await collect(
+        config({
+          ...exclusions,
+          sortBy,
+          secondaryRepositories: ["OTHER/ALPHA", "other/BETA", "other/Gamma"],
+          deprioritizedRepositories: ["other/GAMMA"],
+        }),
+        fixture(),
+      );
+      expect(items.map(({ repository }) => repository.full_name)).toEqual([
+        "other/delta",
+        ...(sortBy === "weighted" || sortBy === "stars"
+          ? ["other/Beta", "other/Alpha"]
+          : ["other/Alpha", "other/Beta"]),
+        "other/Gamma",
+      ]);
+    },
+  );
+
+  it.each(["secondaryRepositories", "deprioritizedRepositories"])(
+    "keeps star exceptions and exclusions independent of %s",
+    async (priorityList) => {
+      const items = await collect(
+        config({
+          ...exclusions,
+          minimumStars: 50,
+          includeRepositories: ["other/Alpha", "other/skip"],
+          [priorityList]: ["other/Alpha", "other/delta", "other/skip"],
+        }),
+        fixture(),
+      );
+      expect(items.map((item) => item.repository.full_name)).toEqual([
+        "other/Beta",
+        "other/Gamma",
+        "other/Alpha",
+      ]);
+    },
+  );
 
   it("sorts by contribution count or name, breaking ties alphabetically", async () => {
     const byCount = await collect(

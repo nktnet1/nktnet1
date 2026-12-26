@@ -10,6 +10,12 @@
     "arduoi/extensions",
     "gianklug/wearewaylandnow"
   ],
+  "secondaryRepositories": [
+    "DefinitelyTyped/DefinitelyTyped",
+    "coollabsio/coolify-docs",
+    "hyprwm/hyprland-wiki",
+    "actualbudget/docs"
+  ],
   "deprioritizedRepositories": [
     "awesome-selfhosted/awesome-selfhosted-data",
     "offa/android-foss",

@@ -32,7 +32,7 @@ export type RepositoryProgress =
       mergedPRs: number;
       score: number;
       decision: Decision;
-      deprioritized: boolean;
+      priority: 0 | 1 | 2;
     });
 
 export const collect = async (
@@ -50,9 +50,15 @@ export const collect = async (
   const included = new Set(
     config.includeRepositories.map((name) => name.toLowerCase()),
   );
+  const secondary = new Set(
+    config.secondaryRepositories.map((name) => name.toLowerCase()),
+  );
   const deprioritized = new Set(
     config.deprioritizedRepositories.map((name) => name.toLowerCase()),
   );
+  // Lower priority wins if a repository appears in both lists.
+  const priorityFor = (key: string) =>
+    deprioritized.has(key) ? 2 : secondary.has(key) ? 1 : 0;
   const exclusionReason = (name: string) => {
     const key = name.toLowerCase();
     const repositoryOwner = key.split("/")[0];
@@ -151,7 +157,7 @@ export const collect = async (
         reason === undefined
           ? thresholdDecision(item)
           : { included: false, reason },
-      deprioritized: deprioritized.has(key),
+      priority: priorityFor(key),
     });
   }
   // Renamed repositories can share PRs, so evaluate thresholds on the final groups.
@@ -159,8 +165,8 @@ export const collect = async (
     .filter((item) => thresholdDecision(item).included)
     .sort((a, b) => {
       const priority =
-        Number(deprioritized.has(a.repository.full_name.toLowerCase())) -
-        Number(deprioritized.has(b.repository.full_name.toLowerCase()));
+        priorityFor(a.repository.full_name.toLowerCase()) -
+        priorityFor(b.repository.full_name.toLowerCase());
       if (priority !== 0) {
         return priority;
       }

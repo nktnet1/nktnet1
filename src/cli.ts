@@ -180,7 +180,7 @@ export const run = async (
               );
               break;
             case "completed": {
-              const { decision, deprioritized } = progress;
+              const { decision } = progress;
               const status = decision.included
                 ? colour("green", "Included")
                 : colour("yellow", "Excluded");
@@ -189,8 +189,8 @@ export const run = async (
                   ? ""
                   : ` ${colour("gray", `(${decision.reason})`)}`;
               const priority =
-                decision.included && deprioritized
-                  ? `${separator}${colour("magenta", "Low priority")}`
+                decision.included && progress.priority !== 0
+                  ? `${separator}${colour("magenta", progress.priority === 2 ? "Low priority" : "Secondary priority")}`
                   : "";
               const alias =
                 progress.canonicalName !== progress.name

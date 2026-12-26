@@ -23,6 +23,7 @@ export const ConfigSchema = v.strictObject({
   excludeOwners: v.optional(v.array(LoginSchema), []),
   minimumStars: v.optional(CountSchema, 0),
   includeRepositories: v.optional(v.array(RepositoryNameSchema), []),
+  secondaryRepositories: v.optional(v.array(RepositoryNameSchema), []),
   deprioritizedRepositories: v.optional(v.array(RepositoryNameSchema), []),
   minimumMergedPRs: v.optional(PositiveCountSchema, 1),
   sortBy: v.optional(

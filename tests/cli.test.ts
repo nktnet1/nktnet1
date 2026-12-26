@@ -511,6 +511,20 @@ describe("CLI", () => {
     );
     expect(await readFile(readmePath, "utf8")).toBe(original);
   });
+  it("reports secondary priority for included repositories", async () => {
+    const io = output();
+    await writeFile(
+      configPath,
+      JSON.stringify({
+        username: "nktnet1",
+        secondaryRepositories: ["OTHER/EXAMPLE"],
+      }),
+    );
+    expect(await run(args("generate"), {}, fetchFixture(), io)).toBe(0);
+    expect(logs(io)).toMatch(
+      /other\/example .* \| Included \| Secondary priority/,
+    );
+  });
   it("does not write if the formatter fails", async () => {
     const io = output();
     const path = join(directory, "README.json");
