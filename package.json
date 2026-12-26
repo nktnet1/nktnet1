@@ -45,6 +45,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "5.1.2",
+    "gemoji": "^8.1.0",
     "lefthook": "2.3.3",
     "playwright": "^1.66.1",
     "shadcn": "^4.24.1",
