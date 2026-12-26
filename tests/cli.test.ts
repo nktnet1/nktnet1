@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
@@ -1155,9 +1155,16 @@ esac
     await rm(join(directory, ".cache"), { recursive: true });
     await writeFile(join(directory, "notes.md"), "# Updated notes\n");
     git("add", "--", "notes.md");
-    expect(() =>
-      git("commit", "--quiet", "-m", "docs: update notes"),
-    ).toThrow();
+    const failedCommit = spawnSync(
+      "git",
+      ["commit", "--quiet", "-m", "docs: update notes"],
+      options,
+    );
+    expect(failedCommit.error).toBeUndefined();
+    expect(failedCommit.status).toBe(1);
+    expect(
+      stripVTControlCharacters(failedCommit.stdout + failedCommit.stderr),
+    ).toContain("Offline cache miss for search: nktnet1");
     expect(git("rev-parse", "HEAD")).toBe(head);
     expect(git("diff", "--cached", "--name-only").trim()).toBe("notes.md");
     expect(await readFile(readmePath, "utf8")).toBe(generated);

@@ -1083,7 +1083,9 @@ describe("Separate contribution tabs", () => {
       .element(discussionRow.getByText("Python", { exact: true }))
       .toBeVisible();
     await page.getByRole("button", { name: "Languages" }).click();
-    await page.getByRole("checkbox", { name: "Python" }).click();
+    await page
+      .getByRole("checkbox", { name: "Python (1)", exact: true })
+      .click();
     await expect.poll(names).toEqual(["other/discussion-only"]);
   });
   it("shows language repository counts for the active tab regardless of search or selection", async () => {
@@ -1170,7 +1172,9 @@ describe("Separate contribution tabs", () => {
       .toHaveValue("issue-only");
     await page.getByRole("searchbox", { name: "Search", exact: true }).fill("");
     await page.getByRole("button", { name: "Languages" }).click();
-    await page.getByRole("checkbox", { name: "TypeScript" }).click();
+    await page
+      .getByRole("checkbox", { name: "TypeScript (1)", exact: true })
+      .click();
     await expect.poll(names).toEqual(["owner/beta"]);
   });
   it("honours legacy activity links and supports keyboard navigation between tabs", async () => {
