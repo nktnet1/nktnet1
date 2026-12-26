@@ -85,6 +85,26 @@ describe("Language filter selection", () => {
       "Go",
     ]);
   });
+  it("inverts visible selections atomically, preserving hidden selections and available order", () => {
+    const matching = matchingLanguages(available, "script");
+    expect(
+      updateSelectedLanguages(
+        ["Go", "TypeScript", "Unknown"],
+        matching,
+        "invert",
+        available,
+      ),
+    ).toEqual(["Go", "JavaScript"]);
+    expect(updateSelectedLanguages(["Go"], [], "invert", available)).toEqual([
+      "Go",
+    ]);
+    expect(updateSelectedLanguages([], available, "invert", available)).toEqual(
+      available,
+    );
+    expect(
+      updateSelectedLanguages(available, available, "invert", available),
+    ).toEqual([]);
+  });
 });
 
 describe("Contribution tab URL state", () => {

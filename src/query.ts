@@ -55,18 +55,21 @@ export const matchingLanguages = (
   return available.filter((language) => language.toLowerCase().includes(term));
 };
 
+export type LanguageSelectionAction = boolean | "invert";
+
 export const updateSelectedLanguages = (
   selected: readonly string[],
   affected: readonly string[],
-  checked: boolean,
+  action: LanguageSelectionAction,
   available: readonly string[],
 ) =>
-  selectedLanguagesFromQuery(
-    checked
-      ? [...selected, ...affected]
-      : selected.filter((language) => !affected.includes(language)),
-    available,
-  );
+  available.filter((language) => {
+    const isSelected = selected.includes(language);
+    if (!affected.includes(language)) {
+      return isSelected;
+    }
+    return action === "invert" ? !isSelected : action;
+  });
 
 // Old combined views resolve to one tab (PRs first, then issues, then discussions).
 export const contributionTypeFromQuery = (

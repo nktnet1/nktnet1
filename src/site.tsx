@@ -44,6 +44,7 @@ import { languageStyle } from "./languages.ts";
 import {
   contributionTypeFromQuery,
   contributionTypeToQuery,
+  type LanguageSelectionAction,
   selectedLanguagesFromQuery,
   sortingFromQuery,
   sortingToQuery,
@@ -332,9 +333,12 @@ export const App = ({ profile }: { profile: Profile }) => {
     () => selectedLanguagesFromQuery(languageQuery, languages),
     [languageQuery, languages],
   );
-  const changeLanguages = (items: readonly string[], checked: boolean) => {
+  const changeLanguages = (
+    items: readonly string[],
+    action: LanguageSelectionAction,
+  ) => {
     void setLanguageQuery((current) =>
-      updateSelectedLanguages(current, items, checked, languages),
+      updateSelectedLanguages(current, items, action, languages),
     );
   };
   const findRepositories = useMemo(
@@ -399,9 +403,6 @@ export const App = ({ profile }: { profile: Profile }) => {
           languages={languages}
           selected={selectedLanguages}
           onSelectionChange={changeLanguages}
-          onClear={() => {
-            void setLanguageQuery([]);
-          }}
         />
       </div>
       {selectedLanguages.length > 0 && (
@@ -571,7 +572,7 @@ export const App = ({ profile }: { profile: Profile }) => {
     </>
   );
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
+    <main className="mx-auto max-w-5xl px-4 pt-6 pb-8 sm:px-8 sm:pt-10 sm:pb-12">
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-line pb-5">
         <div>
           <a

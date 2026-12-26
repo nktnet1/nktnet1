@@ -1,7 +1,7 @@
 import { ChevronDown, ListFilter, Search } from "lucide-react";
 import { useState } from "react";
 import { languageStyle } from "../languages.ts";
-import { matchingLanguages } from "../query.ts";
+import { type LanguageSelectionAction, matchingLanguages } from "../query.ts";
 import {
   Button,
   Input,
@@ -13,8 +13,10 @@ import {
 type LanguageFilterProps = {
   languages: readonly string[];
   selected: readonly string[];
-  onSelectionChange: (items: readonly string[], checked: boolean) => void;
-  onClear: () => void;
+  onSelectionChange: (
+    items: readonly string[],
+    action: LanguageSelectionAction,
+  ) => void;
 };
 
 // The popover unmounts its contents on close, resetting the local search.
@@ -22,14 +24,11 @@ const LanguageOptions = ({
   languages,
   selected,
   onSelectionChange,
-  onClear,
 }: LanguageFilterProps) => {
   const [search, setSearch] = useState("");
   const visible = matchingLanguages(languages, search);
-  const allSelected =
-    visible.length > 0 &&
-    visible.every((language) => selected.includes(language));
-  const bulkLabel = allSelected ? "Deselect all" : "Select all";
+  const allSelected = visible.every((language) => selected.includes(language));
+  const anySelected = visible.some((language) => selected.includes(language));
   return (
     <>
       <div className="relative m-1">
@@ -46,16 +45,32 @@ const LanguageOptions = ({
           onChange={(event) => setSearch(event.currentTarget.value)}
         />
       </div>
-      <div className="border-b border-line px-1 py-1">
+      <fieldset className="grid min-w-0 grid-cols-3 gap-1 border-b border-line px-1 py-1">
+        <legend className="sr-only">
+          Selection actions for visible languages
+        </legend>
         <Button
-          className="h-8 w-full justify-start border-0 px-2 shadow-none"
-          disabled={visible.length === 0}
-          onClick={() => onSelectionChange(visible, !allSelected)}
+          className="h-8 min-w-0 px-1 text-xs"
+          disabled={allSelected}
+          onClick={() => onSelectionChange(visible, true)}
         >
-          {bulkLabel}
-          {search.trim() !== "" && " matching"}
+          Select all
         </Button>
-      </div>
+        <Button
+          className="h-8 min-w-0 px-1 text-xs"
+          disabled={!anySelected}
+          onClick={() => onSelectionChange(visible, false)}
+        >
+          Deselect all
+        </Button>
+        <Button
+          className="h-8 min-w-0 px-1 text-xs"
+          disabled={visible.length === 0}
+          onClick={() => onSelectionChange(visible, "invert")}
+        >
+          Invert
+        </Button>
+      </fieldset>
       <fieldset className="max-h-64 min-w-0 overflow-y-auto py-1">
         <legend className="sr-only">Available languages</legend>
         {visible.length === 0 ? (
@@ -84,15 +99,6 @@ const LanguageOptions = ({
           ))
         )}
       </fieldset>
-      <div className="border-t border-line px-1 pt-1">
-        <Button
-          className="h-8 w-full justify-start border-0 px-2 shadow-none"
-          disabled={selected.length === 0}
-          onClick={onClear}
-        >
-          Clear filters
-        </Button>
-      </div>
     </>
   );
 };
@@ -110,7 +116,10 @@ export const LanguageFilter = (props: LanguageFilterProps) => (
         <ChevronDown aria-hidden="true" className="ml-auto text-muted" />
       </Button>
     </PopoverTrigger>
-    <PopoverContent aria-label="Filter by language" className="w-64">
+    <PopoverContent
+      aria-label="Filter by language"
+      className="w-72 max-w-(--radix-popover-content-available-width)"
+    >
       <LanguageOptions {...props} />
     </PopoverContent>
   </Popover>

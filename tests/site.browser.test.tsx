@@ -167,6 +167,13 @@ describe("Static contribution site", () => {
         const rem = Number.parseFloat(
           getComputedStyle(document.documentElement).fontSize,
         );
+        const mainStyle = getComputedStyle(page.getByRole("main").element());
+        expect(Number.parseFloat(mainStyle.paddingTop)).toBeCloseTo(
+          (width === 390 ? 1.5 : 2.5) * rem,
+        );
+        expect(Number.parseFloat(mainStyle.paddingBottom)).toBeCloseTo(
+          (width === 390 ? 2 : 3) * rem,
+        );
         expect(search.element().getBoundingClientRect().height).toBeCloseTo(
           2.25 * rem,
         );
@@ -464,7 +471,7 @@ describe("Static contribution site", () => {
     });
     await languages.click();
     await expect
-      .element(page.getByRole("button", { name: "Clear filters" }))
+      .element(page.getByRole("button", { name: "Deselect all", exact: true }))
       .toBeDisabled();
     const typescript = page.getByRole("checkbox", {
       name: "TypeScript",
@@ -492,7 +499,9 @@ describe("Static contribution site", () => {
     await page.getByRole("button", { name: "Remove Go filter" }).click();
     await expect.poll(names).toEqual([]);
     await languages.click();
-    await page.getByRole("button", { name: "Clear filters" }).click();
+    await page
+      .getByRole("button", { name: "Deselect all", exact: true })
+      .click();
     await expect.poll(names).toEqual(["other/alpha"]);
     await expect.element(languages).toHaveTextContent("All languages");
     await expect
@@ -538,10 +547,14 @@ describe("Static contribution site", () => {
     });
     await trigger.click();
     await expect.element(search).toHaveFocus();
+    const invert = menu.getByRole("button", { name: "Invert", exact: true });
+    await expect.element(deselectAll).toBeDisabled();
+    await expect.element(invert).toBeEnabled();
     await selectAll.click();
     await expect.element(go).toBeChecked();
     await expect.element(js).toBeChecked();
     await expect.element(ts).toBeChecked();
+    await expect.element(selectAll).toBeDisabled();
     await expect
       .poll(names)
       .toEqual(["owner/beta", "other/alpha", "owner/zeta", "owner/js"]);
@@ -557,9 +570,7 @@ describe("Static contribution site", () => {
     await expect
       .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.get("languages"))
       .toBe("Go");
-    await menu
-      .getByRole("button", { name: "Select all matching", exact: true })
-      .click();
+    await menu.getByRole("button", { name: "Select all", exact: true }).click();
     await expect.element(ts).toBeChecked();
     await expect.element(js).toBeChecked();
     await expect
@@ -567,18 +578,28 @@ describe("Static contribution site", () => {
       .toBe("Go,JavaScript,TypeScript");
     await expect.poll(names).toHaveLength(4);
     await menu
-      .getByRole("button", { name: "Deselect all matching", exact: true })
+      .getByRole("button", { name: "Deselect all", exact: true })
       .click();
     await expect.element(ts).not.toBeChecked();
     await expect.element(js).not.toBeChecked();
     await expect.poll(names).toEqual(["other/alpha"]);
+    await expect.element(deselectAll).toBeDisabled();
+    await ts.click();
+    await invert.click();
+    await expect.element(ts).not.toBeChecked();
+    await expect.element(js).toBeChecked();
+    await expect.poll(names).toEqual(["other/alpha", "owner/js"]);
+    await expect
+      .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.get("languages"))
+      .toBe("Go,JavaScript");
+    await deselectAll.click();
     await search.fill("does not exist");
     await expect
       .element(menu.getByText("No matching languages."))
       .toBeVisible();
-    await expect
-      .element(menu.getByRole("button", { name: "Select all matching" }))
-      .toBeDisabled();
+    await expect.element(selectAll).toBeDisabled();
+    await expect.element(deselectAll).toBeDisabled();
+    await expect.element(invert).toBeDisabled();
     await expect.poll(names).toEqual(["other/alpha"]);
     await userEvent.keyboard("{Escape}");
     await expect.element(menu).not.toBeInTheDocument();
@@ -587,7 +608,9 @@ describe("Static contribution site", () => {
     await expect.element(search).toHaveFocus();
     await expect.element(search).toHaveValue("");
     await expect.element(go).toBeChecked();
-    await menu.getByRole("button", { name: "Clear filters" }).click();
+    await menu
+      .getByRole("button", { name: "Deselect all", exact: true })
+      .click();
     await expect.element(go).not.toBeChecked();
     await expect.poll(names).toHaveLength(5);
     await expect
@@ -611,7 +634,10 @@ describe("Static contribution site", () => {
       .element(menu.getByRole("button", { name: "Select all", exact: true }))
       .toBeDisabled();
     await expect
-      .element(menu.getByRole("button", { name: "Clear filters" }))
+      .element(menu.getByRole("button", { name: "Deselect all", exact: true }))
+      .toBeDisabled();
+    await expect
+      .element(menu.getByRole("button", { name: "Invert" }))
       .toBeDisabled();
     await expect.poll(names).toEqual(["owner/none"]);
   });
