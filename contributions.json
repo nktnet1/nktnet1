@@ -39,7 +39,8 @@
   "languageOverrides": {
     "awesome-selfhosted/awesome-selfhosted-data": "YAML",
     "gotenberg/awesome-gotenberg": "Markdown",
-    "offa/android-foss": "Markdown"
+    "offa/android-foss": "Markdown",
+    "InteractionDesignFoundation/add-event-to-calendar-docs": "Markdown"
   },
   "maxPRLinks": 0
 }
