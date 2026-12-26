@@ -1,7 +1,17 @@
 pre-commit:
+  piped: true
+  follow: true
   commands:
+    generate-readme:
+      priority: 1
+      run: pnpm contributions generate --write
     check:
+      priority: 2
       run: pnpm check
     typecheck:
+      priority: 3
       glob: "*.{ts,cts,mts}"
       run: pnpm typecheck
+    stage-readme:
+      priority: 4
+      run: git add -- README.md

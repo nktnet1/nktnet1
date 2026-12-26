@@ -179,9 +179,14 @@ pnpm test:watch  # Watch mode
 pnpm verify      # All checks
 ```
 
-The pre-commit hook runs Biome and TypeScript checks, following the tooling of the
-original project. Tests use mocked HTTP responses and temporary directories; they
-do not require tokens or live GitHub access.
+The pre-commit hook regenerates and formats `README.md`, streams progress,
+runs Biome and (when TypeScript files are staged) TypeScript checks, then stages
+`README.md` automatically, even if it was not originally staged. The steps run
+in order and a failure stops the commit before the automatic staging step.
+Every local commit with the hook enabled requires GitHub API access. Keep the
+README free of unrelated unstaged edits because the hook stages the whole file.
+Tests use mocked HTTP responses and temporary directories and do not require
+tokens or live GitHub access.
 
 ## Scope and failure behaviour
 
