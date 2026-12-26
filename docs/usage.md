@@ -256,17 +256,23 @@ with ZBSearch. Prefix matching and relevance ranking are used first, with a
 one-character typo-tolerant fallback for longer queries that have no matches.
 The search placeholder gives an example (`e.g. PDF converter`). Descriptions
 are already returned by repository metadata requests and are copied into the
-validated public snapshot without extra API requests. They remain hidden from
-the table and the default README display. Older snapshots remain valid, but
-regenerate once to enable description search.
+validated public snapshot without extra API requests. Descriptions stay out of
+the default README display. On Pages, hover over a repository link or open the
+info icon beside it to read the full description.
+The info popover also works with touch and keyboard navigation. Repositories
+without descriptions have no info icon. Older snapshots remain valid, but
+regenerate once to enable description search and display.
 
 The language dropdown supports multiple selections (any selected language
 matches), removable filter chips and clearing the selection. The site includes
 a visible-result count and sorting by repository name, merged PR count, star
-count at the last generation or primary language. The default order preserves
-the generator ranking when there is no search query and uses relevance when
-searching. Live star badges may show newer counts than the sort order. Sorting
-and filtering are local browser operations. Language labels have a coloured dot
+count at the last generation or primary language. Click a column header to
+cycle through ascending, descending and unsorted, with a Lucide indicator
+showing the active direction. Only one column is sorted at a time. Clearing
+the sort restores the generator ranking when there is no search query and
+relevance when searching. Live star badges may show newer counts than the sort
+order. Sorting and filtering are local browser operations. Language labels have
+a coloured dot
 from the same palette used by README badges. The site always displays stars and
 primary languages, independent of the optional README columns. JavaScript is
 required for the interactive site.

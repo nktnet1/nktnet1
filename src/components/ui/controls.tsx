@@ -2,7 +2,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { type ClassValue, clsx } from "clsx";
 import { Check } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
+import { DropdownMenu, Popover } from "radix-ui";
 import type { ComponentProps } from "react";
 import { twMerge } from "tailwind-merge";
 
@@ -103,4 +103,25 @@ export const MenuItem = (props: ComponentProps<typeof DropdownMenu.Item>) => (
 
 export const MenuSeparator = () => (
   <DropdownMenu.Separator className="my-1 h-px bg-line" />
+);
+
+export const DescriptionPopover = Popover.Root;
+export const DescriptionPopoverTrigger = Popover.Trigger;
+export const DescriptionPopoverContent = ({
+  className,
+  ...props
+}: ComponentProps<typeof Popover.Content>) => (
+  <Popover.Portal>
+    <Popover.Content
+      side="top"
+      align="start"
+      sideOffset={6}
+      collisionPadding={12}
+      className={cn(
+        "z-50 w-72 max-w-[calc(100vw-1.5rem)] rounded-md border border-line bg-panel p-3 text-sm shadow-lg outline-none",
+        className,
+      )}
+      {...props}
+    />
+  </Popover.Portal>
 );

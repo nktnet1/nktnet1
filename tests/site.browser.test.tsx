@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import "../pages/style.css";
 import type { Profile } from "../src/schemas.ts";
@@ -82,34 +82,86 @@ describe("Static contribution site", () => {
       .element(page.getByRole("columnheader", { name: "Primary language" }))
       .toBeVisible();
   });
-  it("sorts using the snapshot counts and restores default ranking", async () => {
+  it("cycles each column through ascending, descending and default order", async () => {
     await render(<App profile={profile} />);
-    const choose = async (label: string) => {
-      await page.getByRole("button", { name: "Sort", exact: true }).click();
-      await page
-        .getByRole("menuitemradio", { name: label, exact: true })
-        .click();
-    };
-    await choose("Stars (most first)");
+    const original = names();
+    const cases = [
+      {
+        name: "Stars",
+        asc: ["owner/none", "owner/zeta", "owner/beta", "other/alpha"],
+        desc: ["other/alpha", "owner/beta", "owner/zeta", "owner/none"],
+      },
+      {
+        name: "Merged PRs",
+        asc: ["other/alpha", "owner/zeta", "owner/none", "owner/beta"],
+        desc: ["owner/beta", "owner/none", "other/alpha", "owner/zeta"],
+      },
+      {
+        name: "Repository",
+        asc: ["other/alpha", "owner/beta", "owner/none", "owner/zeta"],
+        desc: ["owner/zeta", "owner/none", "owner/beta", "other/alpha"],
+      },
+      {
+        name: "Primary language",
+        asc: ["owner/none", "other/alpha", "owner/beta", "owner/zeta"],
+        desc: ["owner/beta", "owner/zeta", "other/alpha", "owner/none"],
+      },
+    ];
+    for (const column of cases) {
+      const header = page.getByRole("columnheader", {
+        name: column.name,
+        exact: true,
+      });
+      const button = page.getByRole("button", {
+        name: column.name,
+        exact: true,
+      });
+      await button.click();
+      await expect.poll(names).toEqual(column.asc);
+      await expect.element(header).toHaveAttribute("aria-sort", "ascending");
+      await button.click();
+      await expect.poll(names).toEqual(column.desc);
+      await expect.element(header).toHaveAttribute("aria-sort", "descending");
+      await button.click();
+      await expect.poll(names).toEqual(original);
+      await expect.element(header).not.toHaveAttribute("aria-sort");
+    }
+    const stars = page.getByRole("button", { name: "Stars", exact: true });
+    const repository = page.getByRole("button", {
+      name: "Repository",
+      exact: true,
+    });
+    await stars.click();
+    await repository.click();
+    await expect.poll(names).toEqual(cases[2].asc);
     await expect
-      .poll(names)
-      .toEqual(["other/alpha", "owner/beta", "owner/zeta", "owner/none"]);
-    await choose("Merged PRs (most first)");
+      .element(page.getByRole("columnheader", { name: "Stars" }))
+      .not.toHaveAttribute("aria-sort");
     await expect
-      .poll(names)
-      .toEqual(["owner/beta", "owner/none", "other/alpha", "owner/zeta"]);
-    await choose("Repository (A-Z)");
+      .element(page.getByRole("columnheader", { name: "Repository" }))
+      .toHaveAttribute("aria-sort", "ascending");
     await expect
-      .poll(names)
-      .toEqual(["other/alpha", "owner/beta", "owner/none", "owner/zeta"]);
-    await choose("Primary language (A-Z)");
+      .element(page.getByRole("button", { name: "Sort", exact: true }))
+      .not.toBeInTheDocument();
+  });
+  it("exposes descriptions on hover and in a keyboard-accessible popover", async () => {
+    await render(<App profile={profile} />);
     await expect
-      .poll(names)
-      .not.toEqual(["other/alpha", "owner/beta", "owner/none", "owner/zeta"]);
-    await choose("Default ranking");
+      .element(page.getByRole("link", { name: "other/alpha" }))
+      .toHaveAttribute("title", "PDF converter");
     await expect
-      .poll(names)
-      .toEqual(["owner/beta", "other/alpha", "owner/none", "owner/zeta"]);
+      .element(page.getByRole("button", { name: "About owner/none" }))
+      .not.toBeInTheDocument();
+    const trigger = page.getByRole("button", { name: "About other/alpha" });
+    const description = page.getByRole("dialog", { name: "About other/alpha" });
+    await trigger.click();
+    await expect.element(description).toBeVisible();
+    await expect.element(description).toHaveTextContent("PDF converter");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(description).not.toBeInTheDocument();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(description).toBeVisible();
+    await userEvent.keyboard("{Escape}");
   });
   it("searches descriptions, languages and names with typo tolerance", async () => {
     await render(<App profile={profile} />);
@@ -123,16 +175,22 @@ describe("Static contribution site", () => {
       .toEqual(["owner/beta", "owner/none", "owner/zeta"]);
     await search.fill("PDF converter");
     await expect.poll(names).toEqual(["other/alpha"]);
-    const sort = page.getByRole("button", { name: "Sort", exact: true });
-    await expect.element(sort).toHaveTextContent("Relevance");
-    await sort.click();
-    await page
-      .getByRole("menuitemradio", { name: "Stars (most first)", exact: true })
-      .click();
-    await sort.click();
-    await page
-      .getByRole("menuitemradio", { name: "Relevance", exact: true })
-      .click();
+    await search.fill("owner");
+    await expect
+      .poll(() => [...names()].sort())
+      .toEqual(["owner/beta", "owner/none", "owner/zeta"]);
+    const relevance = names();
+    const stars = page.getByRole("button", { name: "Stars", exact: true });
+    await stars.click();
+    await expect
+      .poll(names)
+      .toEqual(["owner/none", "owner/zeta", "owner/beta"]);
+    await stars.click();
+    await expect
+      .poll(names)
+      .toEqual(["owner/beta", "owner/zeta", "owner/none"]);
+    await stars.click();
+    await expect.poll(names).toEqual(relevance);
     await search.fill("authentcation");
     await expect.poll(names).toEqual(["owner/zeta"]);
     await search.fill("missing");

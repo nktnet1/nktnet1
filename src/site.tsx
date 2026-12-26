@@ -12,6 +12,7 @@ import {
   ArrowDownUp,
   ArrowUp,
   ChevronDown,
+  Info,
   ListFilter,
   Monitor,
   Moon,
@@ -24,6 +25,9 @@ import { createRoot } from "react-dom/client";
 import * as v from "valibot";
 import {
   Button,
+  DescriptionPopover,
+  DescriptionPopoverContent,
+  DescriptionPopoverTrigger,
   Input,
   Menu,
   MenuCheckboxItem,
@@ -57,8 +61,6 @@ const helper = createColumnHelper<
 const count = new Intl.NumberFormat("en-US");
 const link =
   "font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
-const SortSchema = v.picklist(["default", "name", "prs", "stars", "language"]);
-type Sort = v.InferOutput<typeof SortSchema>;
 const themeIcons = {
   system: <Monitor aria-hidden="true" />,
   light: <Sun aria-hidden="true" />,
@@ -69,39 +71,42 @@ const themeLabels: Record<Theme, string> = {
   light: "Light",
   dark: "Dark",
 };
-const sortLabels: Record<Sort, string> = {
-  default: "Default ranking",
-  name: "Repository (A-Z)",
-  prs: "Merged PRs (most first)",
-  stars: "Stars (most first)",
-  language: "Primary language (A-Z)",
-};
-const orders: Record<Sort, SortingState> = {
-  default: [],
-  name: [{ id: "name", desc: false }],
-  prs: [
-    { id: "mergedPRs", desc: true },
-    { id: "name", desc: false },
-  ],
-  stars: [
-    { id: "stars", desc: true },
-    { id: "name", desc: false },
-  ],
-  language: [
-    { id: "language", desc: false },
-    { id: "name", desc: false },
-  ],
-};
-
 const columnsFor = (username: string) =>
   helper.columns([
     helper.accessor("name", {
       header: "Repository",
       sortFn: "text",
-      cell: ({ getValue }) => (
-        <a className={link} href={`https://github.com/${getValue()}`}>
-          {getValue()}
-        </a>
+      cell: ({ getValue, row }) => (
+        <div className="flex items-center gap-1.5">
+          <a
+            className={link}
+            href={`https://github.com/${getValue()}`}
+            title={row.original.description || undefined}
+          >
+            {getValue()}
+          </a>
+          {row.original.description && (
+            <DescriptionPopover>
+              <DescriptionPopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`About ${getValue()}`}
+                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+                >
+                  <Info aria-hidden="true" className="size-4" />
+                </button>
+              </DescriptionPopoverTrigger>
+              <DescriptionPopoverContent aria-label={`About ${getValue()}`}>
+                <p className="font-medium text-ink wrap-anywhere">
+                  {getValue()}
+                </p>
+                <p className="mt-1 text-muted wrap-anywhere">
+                  {row.original.description}
+                </p>
+              </DescriptionPopoverContent>
+            </DescriptionPopover>
+          )}
+        </div>
       ),
     }),
     helper.accessor("mergedPRs", {
@@ -158,7 +163,7 @@ export const App = ({ profile }: { profile: Profile }) => {
   }, [theme]);
   const [query, setQuery] = useState("");
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
-  const [sort, setSort] = useState<Sort>("default");
+  const [sorting, setSorting] = useState<SortingState>([]);
   const columns = useMemo(
     () => columnsFor(profile.username),
     [profile.username],
@@ -186,7 +191,12 @@ export const App = ({ profile }: { profile: Profile }) => {
     features,
     columns,
     data: filtered,
-    state: { sorting: orders[sort] },
+    getRowId: (repo) => repo.name,
+    state: { sorting },
+    onSortingChange: setSorting,
+    sortDescFirst: false,
+    enableSortingRemoval: true,
+    enableMultiSort: false,
   });
   const rows = table.getRowModel().rows;
   const totalPRs = profile.repositories.reduce(
@@ -237,7 +247,7 @@ export const App = ({ profile }: { profile: Profile }) => {
           </MenuContent>
         </Menu>
       </header>
-      <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="relative">
           <Search
             aria-hidden="true"
@@ -298,33 +308,6 @@ export const App = ({ profile }: { profile: Profile }) => {
             </MenuItem>
           </MenuContent>
         </Menu>
-        <Menu>
-          <MenuTrigger asChild>
-            <Button aria-label="Sort" className="w-full min-w-0 justify-start">
-              <ArrowDownUp aria-hidden="true" />
-              <span className="truncate">
-                {sort === "default" && query.trim()
-                  ? "Relevance"
-                  : sortLabels[sort]}
-              </span>
-              <ChevronDown aria-hidden="true" className="ml-auto text-muted" />
-            </Button>
-          </MenuTrigger>
-          <MenuContent className="w-56">
-            <MenuRadioGroup
-              value={sort}
-              onValueChange={(value) => setSort(v.parse(SortSchema, value))}
-            >
-              {SortSchema.options.map((item) => (
-                <MenuRadioItem key={item} value={item}>
-                  {item === "default" && query.trim()
-                    ? "Relevance"
-                    : sortLabels[item]}
-                </MenuRadioItem>
-              ))}
-            </MenuRadioGroup>
-          </MenuContent>
-        </Menu>
       </div>
       {selectedLanguages.length > 0 && (
         <fieldset className="mt-3 flex min-w-0 flex-wrap gap-1.5">
@@ -366,33 +349,50 @@ export const App = ({ profile }: { profile: Profile }) => {
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
                 {group.headers.map((header) => {
-                  const order = orders[sort][0];
-                  const active = order?.id === header.column.id;
+                  const direction = header.column.getIsSorted();
                   return (
                     <th
                       scope="col"
                       key={header.id}
                       aria-sort={
-                        active
-                          ? order.desc
+                        direction === "asc"
+                          ? "ascending"
+                          : direction === "desc"
                             ? "descending"
-                            : "ascending"
-                          : undefined
+                            : undefined
                       }
                       className="px-3 py-3 font-semibold sm:px-4"
                     >
-                      <span className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-left hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+                        title={
+                          direction === "asc"
+                            ? "Sort descending"
+                            : direction === "desc"
+                              ? "Clear sort"
+                              : "Sort ascending"
+                        }
+                        onClick={header.column.getToggleSortingHandler()}
+                      >
                         <table.FlexRender header={header} />
-                        {active &&
-                          (order.desc ? (
-                            <ArrowDown
-                              aria-hidden="true"
-                              className="size-3.5"
-                            />
-                          ) : (
-                            <ArrowUp aria-hidden="true" className="size-3.5" />
-                          ))}
-                      </span>
+                        {direction === "asc" ? (
+                          <ArrowUp
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0 text-link"
+                          />
+                        ) : direction === "desc" ? (
+                          <ArrowDown
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0 text-link"
+                          />
+                        ) : (
+                          <ArrowDownUp
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0 opacity-50"
+                          />
+                        )}
+                      </button>
                     </th>
                   );
                 })}
