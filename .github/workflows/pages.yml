@@ -1,0 +1,65 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Update open source contributions]
+    branches: [main]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/configure-pages@v6.0.0
+      - name: Prepare Pages source
+        run: |
+          mkdir -p _pages-source
+          printf '%s\n' '---' 'layout: default' 'title: nktnet1' '---' '' > _pages-source/index.md
+          cat README.md >> _pages-source/index.md
+          printf '%s\n' 'theme: jekyll-theme-primer' 'title: nktnet1' > _pages-source/_config.yml
+      - name: Build with Jekyll
+        uses: actions/jekyll-build-pages@v1.0.13
+        with:
+          source: ./_pages-source
+          destination: ./_site
+      - uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: ./_site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1

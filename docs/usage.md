@@ -230,6 +230,25 @@ workflow will report a failure rather than force-push.
 Separate CI runs on pushes and pull requests with read-only permissions. Dependabot
 checks npm dependencies and GitHub Actions weekly.
 
+## GitHub Pages
+
+The `Deploy GitHub Pages` workflow also publishes the generated profile README
+as a standalone website using GitHub Pages and the Primer Jekyll theme. It builds
+from a temporary source directory containing only the README and site configuration,
+not the repository contents. It does not regenerate or commit the README.
+
+To enable deployment, open the repository's [Pages settings](https://github.com/nktnet1/nktnet1/settings/pages)
+and choose **GitHub Actions** as the build and deployment source. Run the Pages
+workflow manually once if needed. The default project site URL for this repository
+is `https://nktnet1.github.io/nktnet1/`, independent of the profile README at
+`https://github.com/nktnet1`.
+
+The site redeploys when the README or Pages workflow changes on `main`, after
+successful contribution-update workflows, and on manual dispatch from `main`.
+The completion trigger covers automated README commits made with `GITHUB_TOKEN`,
+which do not trigger a separate push workflow. Deployment uses the built-in token
+and does not require another secret or a `gh-pages` branch.
+
 ## Development
 
 ```sh
