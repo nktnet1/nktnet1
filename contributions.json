@@ -1,0 +1,10 @@
+{
+  "username": "nktnet1",
+  "excludeRepositories": [],
+  "excludeOwners": [],
+  "minimumMergedPRs": 1,
+  "sortBy": "stars",
+  "showDescriptions": true,
+  "showStars": true,
+  "maxPRLinks": 5
+}

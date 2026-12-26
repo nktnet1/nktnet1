@@ -1,0 +1,163 @@
+# GitHub profile contributions
+
+Generate a native Markdown list of public external repositories where you have
+at least one merged pull request. The default configuration is for `nktnet1`.
+The generator is a small TypeScript CLI using native Node.js `fetch`, filesystem
+APIs and `util.styleText`, with Commander and Valibot.
+
+## Setup
+
+1. Create or clone your public profile repository, `nktnet1/nktnet1`. GitHub
+   displays the root `README.md` of a public repository named after your login
+   on your profile. See [GitHub's profile README documentation](https://docs.github.com/en/account-and-profile/how-tos/profile-customization/managing-your-profile-readme).
+2. Copy the contents of this project into the repository. If you have an existing
+   profile README, keep it and add the following block rather than replacing it:
+
+   ```markdown
+   ## Open Source Contributions
+
+   Merged pull requests to public repositories owned by others.
+
+   <!-- contributions:start -->
+   *Not generated yet.*
+   <!-- contributions:end -->
+   ```
+
+   Each marker must be on its own line and occur exactly once. Everything outside
+   those markers is preserved.
+3. Use Node.js 26 (see `.nvmrc`) and pnpm 12.30.1 (see `packageManager`). For example,
+   with nvm and npm already installed:
+
+   ```sh
+   nvm install
+   nvm use
+   npm install -g pnpm@12.30.1
+   pnpm install
+   pnpm exec lefthook install
+   pnpm verify
+   ```
+
+   The ZIP contains exact direct dependency versions but no generated lockfile.
+   Commit the `pnpm-lock.yaml` created by the initial install to lock the
+   transitive dependencies too. The workflows use a frozen install if the lockfile
+   is present. Run `pnpm update --latest` when you deliberately want to upgrade
+   dependencies, keep Vitest and its coverage provider aligned, and rerun the checks.
+4. Review `contributions.json` and optionally provide a GitHub token. To avoid
+   putting a token into shell history, you can use GitHub CLI (`gh auth login`)
+   and `GH_TOKEN="$(gh auth token)" pnpm contributions generate`. Alternatively,
+   set `GH_TOKEN` in a local `.env` file (ignored by Git) or export it from your
+   shell. Do not commit tokens. `GITHUB_TOKEN` is the fallback variable. Public
+   searches work without authentication, but GitHub imposes much lower limits.
+5. Validate and preview, then write when you are happy with the output:
+
+   ```sh
+   pnpm contributions validate
+   pnpm contributions generate
+   pnpm contributions generate --write
+   git diff -- README.md
+   ```
+
+   Commit and push the files to your profile repository.
+
+## Configuration
+
+Edit `contributions.json`. All settings except `username` are optional and use the
+same defaults shown below. The names in the exclusion lists are examples, not
+actual exclusions applied to your profile.
+
+```json
+{
+  "username": "nktnet1",
+  "excludeRepositories": ["example-org/example-repo"],
+  "excludeOwners": ["example-owner"],
+  "minimumMergedPRs": 1,
+  "sortBy": "stars",
+  "showDescriptions": true,
+  "showStars": true,
+  "maxPRLinks": 5
+}
+```
+
+| Key                   | Meaning                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `username`            | GitHub login whose merged PRs are searched; repositories it owns are always excluded.                                                                  |
+| `excludeRepositories` | Exact `owner/repo` names to exclude, case-insensitive.                                                                                                 |
+| `excludeOwners`       | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown.                  |
+| `minimumMergedPRs`    | Positive integer; repositories below this count are omitted.                                                                                           |
+| `sortBy`              | `stars`, `contributions`, or `name`. The first two sort descending, with alphabetical tie-breaks.                                                      |
+| `showDescriptions`    | Include the repository's public description.                                                                                                           |
+| `showStars`           | Include the current star count.                                                                                                                        |
+| `maxPRLinks`          | Integer from 0 to 100; max individual PR links per repository, with highest PR numbers first. The linked total always opens the full merged-PR search. |
+
+Each project is rendered as a Markdown bullet like this (illustration only):
+
+```markdown
+- **[owner/project](https://github.com/owner/project)** — A useful tool ([2 merged PRs](https://github.com/owner/project/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) · 1,234 stars · [#9](https://github.com/owner/project/pull/9), [#4](https://github.com/owner/project/pull/4))
+```
+
+The CLI accepts alternative file paths:
+
+```sh
+pnpm contributions validate --config custom.json --readme PROFILE.md
+pnpm contributions generate -c custom.json -r PROFILE.md --write
+pnpm contributions --help
+```
+
+## Automatic updates
+
+The included `Update open source contributions` workflow runs each Monday at
+03:17 UTC and on manual dispatch from your repository's **Actions** tab. It
+installs dependencies, runs the checks, generates the README and commits it only
+if it changed. The built-in `GITHUB_TOKEN` is used by default. If your repository's
+installation-scoped token cannot return the full public search results or you
+encounter rate limits, add a repository Actions secret named
+`CONTRIBUTIONS_TOKEN` with a minimally privileged token that can read the public
+GitHub REST API. Prefer a fine-grained personal access token with only public
+read access; no write permission is needed on that token. The separate built-in
+workflow token handles the README commit. Confirm the generated results against
+GitHub's search before relying on automatic updates.
+
+The repository must allow GitHub Actions and allow the workflow's
+`contents: write` permission. Branch protection or organisation policies may
+prevent direct pushes; if so, review the workflow or use manual updates. The
+workflow will report a failure rather than force-push.
+
+Separate CI runs on pushes and pull requests with read-only permissions. Dependabot
+checks npm dependencies and GitHub Actions weekly.
+
+## Development
+
+```sh
+pnpm format      # Biome formatting and safe fixes
+pnpm check       # Biome, treating warnings as errors
+pnpm typecheck   # TypeScript strict type checking
+pnpm test        # Vitest with V8 coverage
+pnpm test:watch  # Watch mode
+pnpm verify      # All checks
+```
+
+The pre-commit hook runs Biome and TypeScript checks, following the tooling of the
+original project. Tests use mocked HTTP responses and temporary directories; they
+do not require tokens or live GitHub access.
+
+## Scope and failure behaviour
+
+- Uses GitHub's [search issues and pull requests endpoint](https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests)
+  with `is:pr is:merged is:public author:<username> -user:<username>`.
+- Includes only repositories returned by that search and verified to be public.
+  Contributions via direct commits, reviews, issues, unmerged PRs and private
+  repositories are intentionally not included. Your forks and personal
+  repositories are excluded by owner; exclude your organisations explicitly.
+- Fetches all search pages and metadata. GitHub Search has a 1,000-result limit;
+  if exceeded, the generator fails rather than silently truncating the list.
+  Date-partitioned searches could be added if you reach that limit.
+- Rejects invalid configuration, missing or duplicated markers, malformed API
+  data, incomplete search results, and HTTP errors. On these failures it leaves
+  the previous README untouched. A successful empty search produces a short
+  empty-state message, so review first-time results for token visibility issues.
+- A dry run is the default; writes are explicit. Updates use a temporary file
+  and rename, check for concurrent modifications, preserve LF or CRLF line
+  endings in the generated block, and skip unchanged output.
+- The generator does not send your README or config to GitHub; it only sends
+  the search and repository requests required to retrieve public contribution
+  information. It does not use a third-party service or GitHub API SDK.

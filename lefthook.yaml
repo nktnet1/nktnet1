@@ -1,0 +1,7 @@
+pre-commit:
+  commands:
+    check:
+      run: pnpm check
+    typecheck:
+      glob: "*.{ts,cts,mts}"
+      run: pnpm typecheck

@@ -1,0 +1,48 @@
+name: Update open source contributions
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-contributions
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/action-setup@v6.1.1
+      - name: Install dependencies
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install --no-frozen-lockfile
+          fi
+        env:
+          LEFTHOOK: "0"
+      - run: pnpm verify
+      - run: pnpm contributions generate --write
+        env:
+          GH_TOKEN: ${{ secrets.CONTRIBUTIONS_TOKEN || github.token }}
+      - name: Commit changed README
+        run: |
+          git add -- README.md
+          if git diff --cached --quiet; then
+            echo 'README already up to date.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'docs: update open source contributions'
+          git push

@@ -1,0 +1,68 @@
+import * as v from "valibot";
+
+export const LoginSchema = v.pipe(
+  v.string(),
+  v.regex(/^[a-z\d](?:[a-z\d-]{0,38})$/i, "Expected a GitHub login"),
+);
+export const RepositoryNameSchema = v.pipe(
+  v.string(),
+  v.regex(
+    /^[a-z\d][a-z\d-]{0,38}\/[a-z\d_.-]{1,100}$/i,
+    "Expected owner/repository",
+  ),
+  v.check(
+    (name) => !name.endsWith("/.") && !name.endsWith("/.."),
+    "Invalid repository name",
+  ),
+);
+const CountSchema = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
+const PositiveCountSchema = v.pipe(v.number(), v.safeInteger(), v.minValue(1));
+export const ConfigSchema = v.strictObject({
+  username: LoginSchema,
+  excludeRepositories: v.optional(v.array(RepositoryNameSchema), []),
+  excludeOwners: v.optional(v.array(LoginSchema), []),
+  minimumMergedPRs: v.optional(PositiveCountSchema, 1),
+  sortBy: v.optional(v.picklist(["stars", "contributions", "name"]), "stars"),
+  showDescriptions: v.optional(v.boolean(), true),
+  showStars: v.optional(v.boolean(), true),
+  maxPRLinks: v.optional(v.pipe(CountSchema, v.maxValue(100)), 5),
+});
+export type Config = v.InferOutput<typeof ConfigSchema>;
+
+export const PathSchema = v.pipe(
+  v.string(),
+  v.nonEmpty(),
+  v.check((path) => !path.includes("\0"), "Invalid path"),
+);
+export const OptionsSchema = v.strictObject({
+  config: PathSchema,
+  readme: PathSchema,
+  write: v.boolean(),
+});
+export const EnvSchema = v.object({
+  GH_TOKEN: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty())),
+  GITHUB_TOKEN: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty())),
+});
+export const PullRequestSchema = v.object({
+  repository_url: v.pipe(
+    v.string(),
+    v.startsWith("https://api.github.com/repos/"),
+    v.transform((url) => url.slice("https://api.github.com/repos/".length)),
+    RepositoryNameSchema,
+  ),
+  number: PositiveCountSchema,
+});
+export const SearchSchema = v.object({
+  total_count: CountSchema,
+  incomplete_results: v.boolean(),
+  items: v.array(PullRequestSchema),
+});
+export type PullRequest = v.InferOutput<typeof PullRequestSchema>;
+export const RepositorySchema = v.object({
+  full_name: RepositoryNameSchema,
+  private: v.boolean(),
+  visibility: v.picklist(["public", "private", "internal"]),
+  description: v.nullable(v.string()),
+  stargazers_count: CountSchema,
+});
+export type Repository = v.InferOutput<typeof RepositorySchema>;
