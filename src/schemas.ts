@@ -88,3 +88,16 @@ export const RepositorySchema = v.object({
   language: v.nullable(v.string()),
 });
 export type Repository = v.InferOutput<typeof RepositorySchema>;
+
+export const ProfileSchema = v.strictObject({
+  username: LoginSchema,
+  repositories: v.array(
+    v.strictObject({
+      name: RepositoryNameSchema,
+      stars: CountSchema,
+      mergedPRs: PositiveCountSchema,
+      language: v.nullable(v.string()),
+    }),
+  ),
+});
+export type Profile = v.InferOutput<typeof ProfileSchema>;

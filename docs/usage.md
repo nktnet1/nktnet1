@@ -35,6 +35,7 @@ APIs and `util.styleText`, with Commander and Valibot.
    npm install -g pnpm@12.30.1
    pnpm install
    pnpm exec lefthook install
+   pnpm exec playwright install chromium
    pnpm verify
    ```
 
@@ -56,6 +57,7 @@ APIs and `util.styleText`, with Commander and Valibot.
    pnpm contributions generate
    pnpm contributions generate --write
    git diff -- README.md
+   git status --short -- contributions-data.json
    ```
 
    Progress is written to stderr as search pages and repository metadata are
@@ -80,7 +82,9 @@ APIs and `util.styleText`, with Commander and Valibot.
    and try `--refresh` before deliberately allowing an empty list with
    `pnpm contributions generate --write --allow-empty`.
 
-   Commit and push the files to your profile repository.
+   Generation also writes `contributions-data.json` beside the README, containing
+   only validated public display data. Commit both outputs and push them to your
+   profile repository. The snapshot is required for Pages builds and previews.
 
 ## Configuration
 
@@ -216,14 +220,14 @@ cache directory to discard saved entries. The scheduled workflow uses
 
 The included `Update open source contributions` workflow runs each Monday at
 03:17 UTC and on manual dispatch from your repository's **Actions** tab. It
-installs dependencies, runs the checks, generates the README and commits it only
-if it changed. The built-in `GITHUB_TOKEN` is used by default. If your repository's
+installs dependencies and Chromium, runs the checks, generates the README and
+public Pages data snapshot, and commits the outputs only if they changed. The built-in `GITHUB_TOKEN` is used by default. If your repository's
 installation-scoped token cannot return the full public search results or you
 encounter rate limits, add a repository Actions secret named
 `CONTRIBUTIONS_TOKEN` with a minimally privileged token that can read the public
 GitHub REST API. Prefer a fine-grained personal access token with only public
 read access; no write permission is needed on that token. The separate built-in
-workflow token handles the README commit. Confirm the generated results against
+workflow token handles the generated output commit. Confirm the generated results against
 GitHub's search before relying on automatic updates.
 
 The repository must allow GitHub Actions and allow the workflow's
@@ -241,24 +245,48 @@ checks npm dependencies and GitHub Actions weekly.
 
 ## GitHub Pages
 
-The `Deploy GitHub Pages` workflow also publishes the generated profile README
-as a standalone website using GitHub Pages and the Primer Jekyll theme. It builds
-from a temporary source directory containing only the README, site configuration
-and small browser assets, not the repository contents. It does not regenerate or
-commit the README. The Pages site adds a search field for repository names and
-primary languages, a visible-result count and sorting by repository, merged PR
-count or primary language. The default order preserves the generated ranking.
-Sorting and filtering are local browser operations. Star badges stay dynamic and
-are not sortable without requesting extra data. Without JavaScript the full
-original table remains visible. The Pages stylesheet adapts to the system light
-or dark colour scheme by default. A Theme selector offers System, Light and
-Dark. An explicit choice is saved locally in the browser and restored before
-the page stylesheet loads. System follows changes to the device preference.
-If browser storage is blocked, the selector still works for the current page.
-The stylesheet stacks full-width search and sort controls on narrow screens. The
-table wraps repository names and scrolls within its own area if necessary,
-without requiring horizontal page scrolling. Keyboard users can focus the
-table when JavaScript is enabled. The theme loads in the page head.
+The `Deploy GitHub Pages` workflow builds a static React site using Vite,
+TanStack Table and Tailwind CSS. It consumes the validated
+`contributions-data.json` snapshot produced by the same generator as the README.
+Only the built `dist/` directory is deployed. No Jekyll, Ruby, server, runtime
+GitHub token or browser-side GitHub API requests are needed.
+
+The site supports search by repository and primary language, language filtering,
+a visible-result count, and sorting by repository name, merged PR count, star
+count at the last generation or primary language. The default order preserves
+the generator ranking, including its low-priority tier. Live star badges may
+show newer counts than the sort order. Sorting and filtering are local browser
+operations. Language labels have a coloured dot from the same palette used by
+README badges. The site always displays stars and primary languages, independent
+of the optional README columns. JavaScript is required for the interactive site.
+
+The theme dropdown offers System, Light and Dark. The selected preference is
+saved locally in the browser when storage is available. System follows changes
+to the device preference. The layout stacks controls on narrow screens and the
+table scrolls within a keyboard-accessible container when needed.
+
+### Local preview
+
+Generate the snapshot once, or use the already generated snapshot from your
+checkout. Generation updates the README as well and reuses the local cache.
+
+```sh
+pnpm contributions generate --write
+pnpm pages:dev
+```
+
+Open the local URL printed by Vite for the development preview with hot reload.
+To check the actual production build, run:
+
+```sh
+pnpm pages:build
+pnpm pages:preview
+```
+
+The Vite build uses relative asset paths for GitHub project sites. Previewing an
+existing snapshot does not require GitHub access. Commit your generated snapshot
+before pushing so CI and Pages can build without network requests to GitHub's
+API. Do not commit `dist/`.
 
 To enable deployment, open the repository's [Pages settings](https://github.com/nktnet1/nktnet1/settings/pages)
 and choose **GitHub Actions** as the build and deployment source. Run the Pages
@@ -266,11 +294,11 @@ workflow manually once if needed. The default project site URL for this reposito
 is `https://nktnet1.github.io/nktnet1/`, independent of the profile README at
 `https://github.com/nktnet1`.
 
-The site redeploys when the README, Pages workflow or browser assets change on
-`main`, and on manual dispatch from `main`. A contribution-update workflow calls
-the same deployment workflow only after it successfully commits and pushes a
-changed README. Unchanged refreshes skip deployment. This explicit workflow call
-covers automated README commits made with `GITHUB_TOKEN`, which do not trigger
+The site redeploys when the README, data snapshot, Pages workflow, dependencies
+or site source change on `main`, and on manual dispatch from `main`. A
+contribution-update workflow calls the same deployment workflow only after it
+successfully commits and pushes changed profile outputs. Unchanged refreshes skip deployment. This explicit workflow call
+covers automated output commits made with `GITHUB_TOKEN`, which do not trigger
 a separate push workflow. Deployment uses the built-in token and does not
 require another secret or a `gh-pages` branch. Deployments are serialised
 separately from refreshes, with the newest pending deployment replacing any
@@ -283,19 +311,22 @@ deployments use current profile content.
 pnpm format      # Biome formatting and safe fixes
 pnpm check       # Biome, treating warnings as errors
 pnpm typecheck   # TypeScript strict type checking
-pnpm test        # Vitest with V8 coverage
+pnpm test        # Vitest Node and Chromium projects with V8 coverage
 pnpm test:watch  # Watch mode
 pnpm verify      # All checks
 ```
 
-The pre-commit hook regenerates and formats `README.md`, streams progress,
-runs Biome and (when TypeScript files are staged) TypeScript checks, then stages
-`README.md` automatically, even if it was not originally staged. The steps run
+The pre-commit hook regenerates and formats `README.md` and writes
+`contributions-data.json`, streams progress, runs Biome and (when TypeScript or
+TSX files are staged) TypeScript checks, then stages both outputs automatically,
+even if they were not originally staged. The steps run
 in order and a failure stops the commit before the automatic staging step.
 The hook reuses fresh cached data when available and requires GitHub API access
 when entries are absent or expired. Keep the README free of unrelated unstaged edits because the hook stages the whole file.
-Tests use mocked HTTP responses and temporary directories and do not require
-tokens or live GitHub access.
+Node tests use mocked HTTP responses and temporary directories. Browser tests
+use Vitest Browser Mode with Playwright Chromium and fixture data. Install the
+browser with `pnpm exec playwright install chromium` before running the suite.
+No tests require tokens or live GitHub API access.
 
 ## Scope and failure behaviour
 

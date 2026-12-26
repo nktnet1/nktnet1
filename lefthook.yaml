@@ -10,8 +10,8 @@ pre-commit:
       run: pnpm check
     typecheck:
       priority: 3
-      glob: "*.{ts,cts,mts}"
+      glob: "*.{ts,tsx,cts,mts}"
       run: pnpm typecheck
     stage-readme:
       priority: 4
-      run: git add -- README.md
+      run: git add -- README.md contributions-data.json

@@ -11,3 +11,5 @@ coverage/
 *.tar.gz
 
 **/.cache/github-contributions/
+
+dist/

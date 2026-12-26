@@ -1,0 +1,53 @@
+@import "tailwindcss";
+@source "../src/site.tsx";
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-link: var(--link);
+}
+
+:root {
+  color-scheme: light;
+  --canvas: #ffffff;
+  --panel: #ffffff;
+  --subtle: #f6f8fa;
+  --line: #d0d7de;
+  --ink: #1f2328;
+  --muted: #59636e;
+  --link: #0969da;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0d1117;
+  --panel: #161b22;
+  --subtle: #21262d;
+  --line: #30363d;
+  --ink: #e6edf3;
+  --muted: #a1aab6;
+  --link: #58a6ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]),
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --canvas: #0d1117;
+    --panel: #161b22;
+    --subtle: #21262d;
+    --line: #30363d;
+    --ink: #e6edf3;
+    --muted: #a1aab6;
+    --link: #58a6ff;
+  }
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+}

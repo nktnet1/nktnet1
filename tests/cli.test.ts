@@ -90,6 +90,9 @@ describe("CLI", () => {
     ).toBe(0);
     expect(io.out.mock.calls.flat().join("")).toContain("other/example");
     expect(await readFile(readmePath, "utf8")).toBe(original);
+    await expect(
+      readFile(join(directory, "contributions-data.json"), "utf8"),
+    ).rejects.toMatchObject({ code: "ENOENT" });
     expect(
       new Headers(fetcher.mock.calls[0][1]?.headers).get("authorization"),
     ).toBe("Bearer primary");
@@ -115,10 +118,24 @@ describe("CLI", () => {
     expect(logs(io)).toContain(" with Biome\n");
     expect(logs(io)).toContain("Writing ");
     expect(after).not.toContain("\nold\n");
+    const dataPath = join(directory, "contributions-data.json");
+    const snapshot = await readFile(dataPath, "utf8");
+    expect(JSON.parse(snapshot)).toEqual({
+      username: "nktnet1",
+      repositories: [
+        {
+          name: "other/example",
+          stars: 10,
+          mergedPRs: 1,
+          language: "TypeScript",
+        },
+      ],
+    });
     expect(await run(args("generate", "--write"), {}, fetchFixture(), io)).toBe(
       0,
     );
     expect(await readFile(readmePath, "utf8")).toBe(after);
+    expect(await readFile(dataPath, "utf8")).toBe(snapshot);
     expect(logs(io)).toContain("already up to date");
     expect(logs(io)).toMatch(/Total time: \d+\.\d{2}s\n/);
   });

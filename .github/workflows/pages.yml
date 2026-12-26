@@ -6,7 +6,11 @@ on:
     paths:
       - README.md
       - .github/workflows/pages.yml
-      - src/pages.ts
+      - contributions-data.json
+      - src/**
+      - vite.config.ts
+      - package.json
+      - pnpm-lock.yaml
       - pages/**
       - .nvmrc
   workflow_dispatch:
@@ -35,23 +39,15 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
-      - name: Prepare Pages source
-        run: |
-          mkdir -p _pages-source/assets _pages-source/_includes
-          cp pages/head-custom.html _pages-source/_includes/head-custom.html
-          cp pages/contributions.css _pages-source/assets/
-          node --input-type=module -e 'import { readFileSync, writeFileSync } from "node:fs"; import { stripTypeScriptTypes } from "node:module"; writeFileSync("_pages-source/assets/contributions.js", stripTypeScriptTypes(readFileSync("src/pages.ts", "utf8")));'
-          printf '%s\n' '---' 'layout: default' 'title: nktnet1' '---' '' > _pages-source/index.md
-          cat README.md >> _pages-source/index.md
-          printf '%s\n' 'theme: jekyll-theme-primer' 'title: nktnet1' > _pages-source/_config.yml
-      - name: Build with Jekyll
-        uses: actions/jekyll-build-pages@v1.0.13
-        with:
-          source: ./_pages-source
-          destination: ./_site
+      - uses: pnpm/action-setup@v6.1.1
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          LEFTHOOK: "0"
+      - run: pnpm pages:build
       - uses: actions/upload-pages-artifact@v5.0.1
         with:
-          path: ./_site
+          path: ./dist
   deploy:
     needs: build
     runs-on: ubuntu-latest

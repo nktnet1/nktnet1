@@ -32,4 +32,6 @@ jobs:
           fi
         env:
           LEFTHOOK: "0"
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm verify
+      - run: pnpm pages:build

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Explore external open source contributions." />
+    <title>Open Source Contributions</title>
+    <script>
+      try {
+        const theme = localStorage.getItem("github-contributions:theme");
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch {
+        // Use the system preference if storage is unavailable.
+      }
+    </script>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Enable JavaScript to browse contributions, or visit the GitHub profile.</noscript>
+    <script type="module">
+      import data from "../contributions-data.json";
+      import { mount } from "../src/site.tsx";
+
+      mount(document.getElementById("root"), data);
+    </script>
+  </body>
+</html>

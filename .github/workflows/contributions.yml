@@ -37,16 +37,17 @@ jobs:
           fi
         env:
           LEFTHOOK: "0"
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm verify
       - run: pnpm contributions generate --write --refresh
         env:
           GH_TOKEN: ${{ secrets.CONTRIBUTIONS_TOKEN || github.token }}
-      - name: Commit changed README
+      - name: Commit changed profile outputs
         id: commit
         run: |
-          git add -- README.md
+          git add -- README.md contributions-data.json
           if git diff --cached --quiet; then
-            echo 'README already up to date.'
+            echo 'Profile outputs already up to date.'
             echo 'changed=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi

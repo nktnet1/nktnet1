@@ -6,6 +6,7 @@ import { cacheClient } from "./cache.ts";
 import { collect, render } from "./contributions.ts";
 import { createClient } from "./github.ts";
 import { languageStyle } from "./languages.ts";
+import { createProfile, PROFILE_FILENAME, writeProfile } from "./profile.ts";
 import {
   formatReadme,
   readConfig,
@@ -81,7 +82,7 @@ export const run = async (
   )
     .option(
       "--write",
-      "Replace the marked section and format the README",
+      "Replace and format the README and write the Pages data snapshot",
       false,
     )
     .option(
@@ -233,6 +234,17 @@ export const run = async (
           );
           stage("Writing", stripVTControlCharacters(parsed.readme));
           const changed = await writeReadme(parsed.readme, before, formatted);
+          const profilePath = join(dirname(parsed.readme), PROFILE_FILENAME);
+          stage("Writing", stripVTControlCharacters(profilePath));
+          const profileChanged = await writeProfile(
+            profilePath,
+            createProfile(config, items),
+          );
+          io.err(
+            profileChanged
+              ? `\nPages data ${colour("green", "updated")}.\n`
+              : `\nPages data already ${colour("green", "up to date")}.\n`,
+          );
           io.err(
             changed
               ? `\n${colour("green", "Updated")} ${items.length} repositories.\n`

@@ -196,7 +196,7 @@ const plain = (text: string) =>
     );
 const formatCount = new Intl.NumberFormat("en-US");
 
-const languageFor = (config: Config, repository: Repository) =>
+export const languageFor = (config: Config, repository: Repository) =>
   Object.entries(config.languageOverrides).find(
     ([name]) => name.toLowerCase() === repository.full_name.toLowerCase(),
   )?.[1] ?? repository.language;

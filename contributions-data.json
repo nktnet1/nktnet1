@@ -1,0 +1,221 @@
+{
+  "username": "nktnet1",
+  "repositories": [
+    {
+      "name": "Dokploy/dokploy",
+      "stars": 39209,
+      "mergedPRs": 29,
+      "language": "TypeScript"
+    },
+    {
+      "name": "coollabsio/coolify",
+      "stars": 68680,
+      "mergedPRs": 15,
+      "language": "PHP"
+    },
+    {
+      "name": "Stirling-Tools/Stirling-PDF",
+      "stars": 99858,
+      "mergedPRs": 2,
+      "language": "TypeScript"
+    },
+    {
+      "name": "better-auth/better-auth",
+      "stars": 31223,
+      "mergedPRs": 4,
+      "language": "TypeScript"
+    },
+    {
+      "name": "fuma-nama/fumadocs",
+      "stars": 13891,
+      "mergedPRs": 6,
+      "language": "TypeScript"
+    },
+    {
+      "name": "DefinitelyTyped/DefinitelyTyped",
+      "stars": 51546,
+      "mergedPRs": 2,
+      "language": "TypeScript"
+    },
+    {
+      "name": "hyprwm/Hyprland",
+      "stars": 41067,
+      "mergedPRs": 2,
+      "language": "C++"
+    },
+    {
+      "name": "Dokploy/templates",
+      "stars": 242,
+      "mergedPRs": 31,
+      "language": "TypeScript"
+    },
+    {
+      "name": "rybbit-io/rybbit",
+      "stars": 13527,
+      "mergedPRs": 3,
+      "language": "TypeScript"
+    },
+    {
+      "name": "gotenberg/gotenberg",
+      "stars": 13849,
+      "mergedPRs": 2,
+      "language": "Go"
+    },
+    {
+      "name": "BinTianqi/OwnDroid",
+      "stars": 1588,
+      "mergedPRs": 5,
+      "language": "Kotlin"
+    },
+    {
+      "name": "Alexays/Waybar",
+      "stars": 12289,
+      "mergedPRs": 1,
+      "language": "C++"
+    },
+    {
+      "name": "raycast/extensions",
+      "stars": 7914,
+      "mergedPRs": 1,
+      "language": "TypeScript"
+    },
+    {
+      "name": "stalniy/casl",
+      "stars": 7146,
+      "mergedPRs": 1,
+      "language": "TypeScript"
+    },
+    {
+      "name": "emqx/MQTTX",
+      "stars": 5129,
+      "mergedPRs": 1,
+      "language": "TypeScript"
+    },
+    {
+      "name": "coollabsio/coolify-docs",
+      "stars": 402,
+      "mergedPRs": 6,
+      "language": "MDX"
+    },
+    {
+      "name": "sagebind/curl-rust",
+      "stars": 1140,
+      "mergedPRs": 3,
+      "language": "Rust"
+    },
+    {
+      "name": "libredb/libredb-studio",
+      "stars": 1431,
+      "mergedPRs": 1,
+      "language": "TypeScript"
+    },
+    {
+      "name": "better-auth/better-fetch",
+      "stars": 1058,
+      "mergedPRs": 1,
+      "language": "TypeScript"
+    },
+    {
+      "name": "amancevice/docker-superset",
+      "stars": 993,
+      "mergedPRs": 1,
+      "language": "Dockerfile"
+    },
+    {
+      "name": "JCMais/node-libcurl",
+      "stars": 716,
+      "mergedPRs": 1,
+      "language": "TypeScript"
+    },
+    {
+      "name": "forcedotcom/SFDX-Data-Move-Utility",
+      "stars": 561,
+      "mergedPRs": 1,
+      "language": "TypeScript"
+    },
+    {
+      "name": "hyprwm/aquamarine",
+      "stars": 489,
+      "mergedPRs": 1,
+      "language": "C++"
+    },
+    {
+      "name": "apotdevin/thunderhub",
+      "stars": 467,
+      "mergedPRs": 1,
+      "language": "TypeScript"
+    },
+    {
+      "name": "hyprwm/hyprland-wiki",
+      "stars": 448,
+      "mergedPRs": 1,
+      "language": "HTML"
+    },
+    {
+      "name": "honojs/starter",
+      "stars": 147,
+      "mergedPRs": 2,
+      "language": "TypeScript"
+    },
+    {
+      "name": "actualbudget/docs",
+      "stars": 182,
+      "mergedPRs": 1,
+      "language": "JavaScript"
+    },
+    {
+      "name": "xabd/PrivacyScanner",
+      "stars": 67,
+      "mergedPRs": 1,
+      "language": "Kotlin"
+    },
+    {
+      "name": "Dokploy/website",
+      "stars": 52,
+      "mergedPRs": 1,
+      "language": "TypeScript"
+    },
+    {
+      "name": "gotenberg/gotenberg.dev",
+      "stars": 8,
+      "mergedPRs": 2,
+      "language": "MDX"
+    },
+    {
+      "name": "arduoi/extensions",
+      "stars": 0,
+      "mergedPRs": 2,
+      "language": "TypeScript"
+    },
+    {
+      "name": "offa/android-foss",
+      "stars": 11971,
+      "mergedPRs": 3,
+      "language": "Markdown"
+    },
+    {
+      "name": "awesome-selfhosted/awesome-selfhosted-data",
+      "stars": 1291,
+      "mergedPRs": 4,
+      "language": "Makefile"
+    },
+    {
+      "name": "e18e/module-replacements",
+      "stars": 1023,
+      "mergedPRs": 1,
+      "language": "TypeScript"
+    },
+    {
+      "name": "gianklug/wearewaylandnow",
+      "stars": 87,
+      "mergedPRs": 5,
+      "language": "HTML"
+    },
+    {
+      "name": "gotenberg/awesome-gotenberg",
+      "stars": 229,
+      "mergedPRs": 1,
+      "language": "Markdown"
+    }
+  ]
+}
