@@ -108,6 +108,48 @@ describe("collect", () => {
     ]);
   });
 
+  it("applies the minimum star count inclusively and supports case-insensitive exceptions", async () => {
+    const items = await collect(
+      config({
+        ...exclusions,
+        minimumStars: 50,
+        includeRepositories: ["OTHER/ALPHA"],
+      }),
+      fixture(),
+    );
+    expect(items.map((item) => item.repository.full_name)).toEqual([
+      "other/Beta",
+      "other/Gamma",
+      "other/Alpha",
+    ]);
+    expect(items[2].numbers).toEqual([2, 1]);
+  });
+
+  it("does not let star exceptions override exclusions, ownership, visibility or the PR threshold", async () => {
+    const items = await collect(
+      config({
+        ...exclusions,
+        minimumStars: 100,
+        minimumMergedPRs: 2,
+        includeRepositories: [
+          "OTHER/ALPHA",
+          "other/delta",
+          "other/skip",
+          "skiporg/repo",
+          "nktnet1/owned",
+          "nktnet1/renamed",
+          "other/private",
+          "other/internal",
+          "other/Beta",
+        ],
+      }),
+      fixture(),
+    );
+    expect(items.map((item) => item.repository.full_name)).toEqual([
+      "other/Alpha",
+    ]);
+  });
+
   it("applies the threshold to unique merged pull requests after grouping", async () => {
     const items = await collect(
       config({ ...exclusions, minimumMergedPRs: 2 }),
@@ -116,6 +158,28 @@ describe("collect", () => {
     expect(items.map((item) => item.repository.full_name)).toEqual([
       "other/Alpha",
     ]);
+  });
+});
+
+describe("star filter configuration", () => {
+  it("preserves existing configurations by default", () => {
+    expect(config()).toMatchObject({
+      minimumStars: 0,
+      includeRepositories: [],
+    });
+  });
+
+  it.each([-1, 1.5, "100", Number.MAX_SAFE_INTEGER + 1])(
+    "rejects an invalid minimum star count: %s",
+    (minimumStars) => {
+      expect(() => config({ minimumStars })).toThrow();
+    },
+  );
+
+  it("rejects invalid exception names", () => {
+    expect(() =>
+      config({ includeRepositories: ["not-a-full-name"] }),
+    ).toThrow();
   });
 });
 

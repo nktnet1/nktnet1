@@ -1,7 +1,19 @@
 {
   "username": "nktnet1",
-  "excludeRepositories": [],
-  "excludeOwners": [],
+  "excludeRepositories": [
+    "offa/android-foss",
+    "gotenberg/awesome-gotenberg",
+    "adaluong/cs1511_21t2",
+    "arduoi/extensions",
+    "chamhayden/middleware-http-errors",
+    "Cupertinum/curl-rust",
+    "gianklug/wearewaylandnow",
+    "MaddyGuthridge/best-test-request",
+    "xabd/PrivacyScanner"
+  ],
+  "excludeOwners": ["nktnet-bug-report"],
+  "minimumStars": 100,
+  "includeRepositories": ["Dokploy/website", "gotenberg/gotenberg.dev"],
   "minimumMergedPRs": 1,
   "sortBy": "stars",
   "showDescriptions": true,

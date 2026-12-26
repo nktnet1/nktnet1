@@ -21,6 +21,8 @@ export const ConfigSchema = v.strictObject({
   username: LoginSchema,
   excludeRepositories: v.optional(v.array(RepositoryNameSchema), []),
   excludeOwners: v.optional(v.array(LoginSchema), []),
+  minimumStars: v.optional(CountSchema, 0),
+  includeRepositories: v.optional(v.array(RepositoryNameSchema), []),
   minimumMergedPRs: v.optional(PositiveCountSchema, 1),
   sortBy: v.optional(v.picklist(["stars", "contributions", "name"]), "stars"),
   showDescriptions: v.optional(v.boolean(), true),

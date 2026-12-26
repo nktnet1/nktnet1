@@ -62,14 +62,16 @@ APIs and `util.styleText`, with Commander and Valibot.
 ## Configuration
 
 Edit `contributions.json`. All settings except `username` are optional and use the
-same defaults shown below. The names in the exclusion lists are examples, not
-actual exclusions applied to your profile.
+defaults shown below. The names in the lists are examples. The checked-in
+`contributions.json` contains the actual profile filters.
 
 ```json
 {
   "username": "nktnet1",
   "excludeRepositories": ["example-org/example-repo"],
   "excludeOwners": ["example-owner"],
+  "minimumStars": 0,
+  "includeRepositories": ["example-org/docs"],
   "minimumMergedPRs": 1,
   "sortBy": "stars",
   "showDescriptions": true,
@@ -83,11 +85,21 @@ actual exclusions applied to your profile.
 | `username`            | GitHub login whose merged PRs are searched; repositories it owns are always excluded.                                                                  |
 | `excludeRepositories` | Exact `owner/repo` names to exclude, case-insensitive.                                                                                                 |
 | `excludeOwners`       | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown.                  |
+| `minimumStars`        | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                                         |
+| `includeRepositories` | Case-insensitive exact `owner/repo` names exempt from the star threshold only, such as official companion repositories.                                |
 | `minimumMergedPRs`    | Positive integer; repositories below this count are omitted.                                                                                           |
 | `sortBy`              | `stars`, `contributions`, or `name`. The first two sort descending, with alphabetical tie-breaks.                                                      |
 | `showDescriptions`    | Include the repository's public description.                                                                                                           |
 | `showStars`           | Include the current star count.                                                                                                                        |
 | `maxPRLinks`          | Integer from 0 to 100; max individual PR links per repository, with highest PR numbers first. The linked total always opens the full merged-PR search. |
+
+The profile configuration uses a 100-star minimum, with exceptions for
+`Dokploy/website` and `gotenberg/gotenberg.dev`. Explicit repository and owner
+exclusions are permanent until removed from the config. Star exceptions cannot
+override ownership, visibility, explicit exclusions or `minimumMergedPRs`.
+Use canonical repository names (after any GitHub rename) for star exceptions.
+Self-promotional PRs are curated via repository exclusions. The generator does
+not attempt to infer ownership of projects mentioned within PRs.
 
 Each project is rendered as a Markdown bullet like this (illustration only):
 

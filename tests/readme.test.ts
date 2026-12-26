@@ -70,6 +70,8 @@ describe("configuration", () => {
       username: "nktnet1",
       excludeRepositories: [],
       excludeOwners: [],
+      minimumStars: 0,
+      includeRepositories: [],
       minimumMergedPRs: 1,
       sortBy: "stars",
       showDescriptions: true,

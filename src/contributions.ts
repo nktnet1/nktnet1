@@ -19,6 +19,9 @@ export const collect = async (
   const excluded = new Set(
     config.excludeRepositories.map((name) => name.toLowerCase()),
   );
+  const included = new Set(
+    config.includeRepositories.map((name) => name.toLowerCase()),
+  );
   const allowed = (name: string) =>
     !owners.has(name.toLowerCase().split("/")[0]) &&
     !excluded.has(name.toLowerCase());
@@ -50,7 +53,12 @@ export const collect = async (
     canonical.set(key, { repository, numbers });
   }
   return [...canonical.values()]
-    .filter((item) => item.numbers.length >= config.minimumMergedPRs)
+    .filter(
+      (item) =>
+        item.numbers.length >= config.minimumMergedPRs &&
+        (item.repository.stargazers_count >= config.minimumStars ||
+          included.has(item.repository.full_name.toLowerCase())),
+    )
     .sort((a, b) => {
       const alphabetical = a.repository.full_name.localeCompare(
         b.repository.full_name,
