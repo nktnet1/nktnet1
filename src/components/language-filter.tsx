@@ -11,7 +11,7 @@ import {
 } from "./ui/controls.tsx";
 
 type LanguageFilterProps = {
-  languages: readonly string[];
+  languageCounts: ReadonlyMap<string, number>;
   selected: readonly string[];
   onSelectionChange: (
     items: readonly string[],
@@ -21,12 +21,12 @@ type LanguageFilterProps = {
 
 // The popover unmounts its contents on close, resetting the local search.
 const LanguageOptions = ({
-  languages,
+  languageCounts,
   selected,
   onSelectionChange,
 }: LanguageFilterProps) => {
   const [search, setSearch] = useState("");
-  const visible = matchingLanguages(languages, search);
+  const visible = matchingLanguages([...languageCounts.keys()], search);
   const allSelected = visible.every((language) => selected.includes(language));
   const anySelected = visible.some((language) => selected.includes(language));
   return (
@@ -95,6 +95,9 @@ const LanguageOptions = ({
                 style={{ backgroundColor: `#${languageStyle(language).badge}` }}
               />
               <span className="truncate">{language}</span>
+              <span className="ml-auto shrink-0 text-xs text-muted tabular-nums">
+                ({languageCounts.get(language)})
+              </span>
             </label>
           ))
         )}

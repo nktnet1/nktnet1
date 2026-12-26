@@ -37,6 +37,19 @@ export const repositoryRows = (profile: Profile): RepositoryRow[] => {
   return [...rows.values()];
 };
 
+// Count repositories, not contributions, before applying any search or filters.
+export const repositoryLanguageCounts = (
+  rows: readonly Pick<RepositoryRow, "language">[],
+): ReadonlyMap<string, number> => {
+  const counts = new Map<string, number>();
+  for (const { language } of rows) {
+    if (language !== null) {
+      counts.set(language, (counts.get(language) ?? 0) + 1);
+    }
+  }
+  return new Map([...counts].sort(([a], [b]) => a.localeCompare(b)));
+};
+
 export type ActivityKind = Exclude<ContributionType, "prs">;
 
 // Each activity view has its own ordering, independent of the PR ranking.

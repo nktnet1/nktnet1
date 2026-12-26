@@ -3,6 +3,7 @@ import {
   activityRows,
   activityUrl,
   filterContributionType,
+  repositoryLanguageCounts,
   repositoryRows,
 } from "../src/repository-view.ts";
 import type { Profile } from "../src/schemas.ts";
@@ -148,6 +149,29 @@ describe("Separate contribution rows", () => {
     ]);
     expect(filterContributionType([], "prs")).toEqual([]);
     expect(filterContributionType([], "issues")).toEqual([]);
+  });
+  it("counts repositories per language in alphabetical order for each contribution type", () => {
+    const rows = repositoryRows({
+      ...profile,
+      repositories: [
+        ...profile.repositories,
+        { ...profile.repositories[0], name: "owner/another", mergedPRs: 1 },
+      ],
+    });
+    expect([
+      ...repositoryLanguageCounts(filterContributionType(rows, "prs")),
+    ]).toEqual([
+      ["Go", 1],
+      ["TypeScript", 2],
+    ]);
+    expect([
+      ...repositoryLanguageCounts(filterContributionType(rows, "issues")),
+    ]).toEqual([["TypeScript", 1]]);
+    expect([
+      ...repositoryLanguageCounts(filterContributionType(rows, "discussions")),
+    ]).toEqual([["TypeScript", 1]]);
+    expect([...repositoryLanguageCounts([])]).toEqual([]);
+    expect([...repositoryLanguageCounts([{ language: null }])]).toEqual([]);
   });
   it("orders each activity by its own count, then name, without mutating the input", () => {
     const activity = [

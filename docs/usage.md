@@ -377,7 +377,9 @@ so that the next generation fetches the additional metadata without invalidating
 search cache entries.
 
 The language dropdown supports multiple selections (any selected language
-matches) and case-insensitive search within the list. Select all, Deselect all
+matches) and case-insensitive search within the list. Each language displays
+the number of repositories in the active contribution tab before any search
+or language selection is applied. Select all, Deselect all
 and Invert are grouped beneath the search field and affect only visible
 languages, leaving hidden selections unchanged. Its search resets when closed;
 the repository search and URL-backed language selections are independent.

@@ -56,6 +56,7 @@ import {
   contributionTypes,
   filterContributionType,
   type RepositoryRow,
+  repositoryLanguageCounts,
   repositoryRows,
 } from "./repository-view.ts";
 import type { Profile } from "./schemas.ts";
@@ -318,17 +319,11 @@ export const App = ({ profile }: { profile: Profile }) => {
     () => columnsFor(profile.username, activeType),
     [profile.username, activeType],
   );
-  const languages = useMemo(
-    () =>
-      [
-        ...new Set(
-          eligibleRows.flatMap((repo) =>
-            repo.language === null ? [] : [repo.language],
-          ),
-        ),
-      ].sort((a, b) => a.localeCompare(b)),
+  const languageCounts = useMemo(
+    () => repositoryLanguageCounts(eligibleRows),
     [eligibleRows],
   );
+  const languages = useMemo(() => [...languageCounts.keys()], [languageCounts]);
   const selectedLanguages = useMemo(
     () => selectedLanguagesFromQuery(languageQuery, languages),
     [languageQuery, languages],
@@ -400,7 +395,7 @@ export const App = ({ profile }: { profile: Profile }) => {
           />
         </div>
         <LanguageFilter
-          languages={languages}
+          languageCounts={languageCounts}
           selected={selectedLanguages}
           onSelectionChange={changeLanguages}
         />

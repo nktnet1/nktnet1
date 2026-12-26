@@ -474,10 +474,10 @@ describe("Static contribution site", () => {
       .element(page.getByRole("button", { name: "Deselect all", exact: true }))
       .toBeDisabled();
     const typescript = page.getByRole("checkbox", {
-      name: "TypeScript",
+      name: "TypeScript (2)",
       exact: true,
     });
-    const go = page.getByRole("checkbox", { name: "Go", exact: true });
+    const go = page.getByRole("checkbox", { name: "Go (1)", exact: true });
     await typescript.click();
     await expect.element(typescript).toBeChecked();
     await expect.poll(names).toEqual(["owner/beta", "owner/zeta"]);
@@ -534,9 +534,15 @@ describe("Static contribution site", () => {
     });
     const menu = page.getByRole("dialog", { name: "Filter by language" });
     const search = menu.getByRole("searchbox", { name: "Search languages" });
-    const go = menu.getByRole("checkbox", { name: "Go", exact: true });
-    const ts = menu.getByRole("checkbox", { name: "TypeScript", exact: true });
-    const js = menu.getByRole("checkbox", { name: "JavaScript", exact: true });
+    const go = menu.getByRole("checkbox", { name: "Go (1)", exact: true });
+    const ts = menu.getByRole("checkbox", {
+      name: "TypeScript (2)",
+      exact: true,
+    });
+    const js = menu.getByRole("checkbox", {
+      name: "JavaScript (1)",
+      exact: true,
+    });
     const selectAll = menu.getByRole("button", {
       name: "Select all",
       exact: true,
@@ -1017,6 +1023,49 @@ describe("Separate contribution tabs", () => {
     await page.getByRole("button", { name: "Languages" }).click();
     await page.getByRole("checkbox", { name: "Python" }).click();
     await expect.poll(names).toEqual(["other/discussion-only"]);
+  });
+  it("shows language repository counts for the active tab regardless of search or selection", async () => {
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App profile={withActivity} />
+      </NuqsTestingAdapter>,
+    );
+    const trigger = page.getByRole("button", {
+      name: "Languages",
+      exact: true,
+    });
+    const menu = page.getByRole("dialog", { name: "Filter by language" });
+    const search = page.getByRole("searchbox", { name: "Search", exact: true });
+    await trigger.click();
+    const ts = menu.getByRole("checkbox", {
+      name: "TypeScript (2)",
+      exact: true,
+    });
+    const go = menu.getByRole("checkbox", { name: "Go (1)", exact: true });
+    await ts.click();
+    await expect.element(ts).toBeChecked();
+    await expect.element(go).toBeVisible();
+    await search.click();
+    await search.fill("beta");
+    await expect.poll(names).toEqual(["owner/beta"]);
+    await trigger.click();
+    await expect.element(ts).toBeVisible();
+    await expect.element(go).toBeVisible();
+    await tab("Issues").click();
+    await trigger.click();
+    await expect
+      .element(
+        menu.getByRole("checkbox", { name: "TypeScript (1)", exact: true }),
+      )
+      .toBeVisible();
+    await expect.element(go).not.toBeInTheDocument();
+    await tab("Discussions").click();
+    await trigger.click();
+    await expect
+      .element(
+        menu.getByRole("checkbox", { name: "TypeScript (1)", exact: true }),
+      )
+      .toBeVisible();
   });
   it("sorts and searches the active tab, ignores incompatible sorts, and retains compatible language filters", async () => {
     const onUrlUpdate = vi.fn();
