@@ -284,7 +284,8 @@ The icon-only theme dropdown offers System, Light and Dark with Lucide icons.
 The selected preference is saved locally in the browser when storage is
 available. System follows changes to the device preference. Controls use local
 shadcn/ui-style components built on Radix and Tailwind, with accessible keyboard
-navigation. The layout stacks controls on narrow screens and the table scrolls
+navigation. The browser tab uses a vector contribution-graph favicon. The layout
+stacks controls on narrow screens and the table scrolls
 within a keyboard-accessible container when needed.
 
 ### Local preview

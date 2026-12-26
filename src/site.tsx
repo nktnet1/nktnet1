@@ -399,7 +399,7 @@ export const App = ({ profile }: { profile: Profile }) => {
                                   current === row.id ? null : row.id,
                                 )
                               }
-                              className="group inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted/70 transition-colors hover:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link motion-reduce:transition-none"
+                              className="group inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-line/40 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link motion-reduce:transition-none"
                             >
                               <ChevronDown
                                 aria-hidden="true"
