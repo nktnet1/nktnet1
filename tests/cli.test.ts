@@ -120,6 +120,7 @@ describe("CLI", () => {
     const after = await readFile(readmePath, "utf8");
     expect(after).toContain("# Profile\n");
     expect(after).toContain("other/example");
+    expect(after).toContain("### Pull Requests\n\n");
     expect(after).toContain(`Interactive view: <${pagesUrl}>\n\n| Repository`);
     expect(after).toContain("# Profile\n\n");
     expect(logs(io)).toContain(" with Biome\n");
@@ -200,7 +201,7 @@ describe("CLI", () => {
     expect(visible).not.toContain("[other/docs]");
     expect(visible).not.toContain("[other/list]");
     expect(collapsed).toMatch(
-      /<summary>More contributions<\/summary>\n\n\| Repository/,
+      /<summary>More contributions<\/summary>\n\n<br>\n\n\| Repository/,
     );
     expect(collapsed.match(/^\| Repository/gm)).toHaveLength(1);
     expect(collapsed.match(/^\| \[other\/[^\]]+\]/gm)).toEqual([
@@ -464,7 +465,9 @@ describe("CLI", () => {
     expect(logs(io)).toContain("Preview ready");
     expect(logs(io)).not.toContain("meets thresholds");
     expect(io.out).toHaveBeenCalledTimes(1);
-    expect(io.out.mock.calls[0][0]).toMatch(/^\*\*2 external repositories\*\*/);
+    expect(io.out.mock.calls[0][0]).toMatch(
+      /^### Pull Requests\n\n\*\*2 external repositories\*\*/,
+    );
     expect(logs(io)).not.toContain("Formatting");
     expect(await readFile(readmePath, "utf8")).toBe(original);
   });
@@ -835,7 +838,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     "**1 external repository** &middot; **1 merged PR**",
   );
   const [prSection, activitySection] = readme.split(
-    "<details>\n<summary>Issues (2)</summary>",
+    "### Issues\n\n<details>\n<summary>Issues (2)</summary>\n\n<br>\n\n",
   );
   expect(prSection).not.toContain("Discussions");
   expect(prSection).not.toContain("Issues");
@@ -843,7 +846,9 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
   expect(activitySection).toContain(
     "[1](https://github.com/other/example/issues?q=is%3Aissue+author%3Anktnet1)",
   );
-  expect(activitySection).toContain("<summary>Discussions (2)</summary>");
+  expect(activitySection).toContain(
+    "### Discussions\n\n<details>\n<summary>Discussions (2)</summary>\n\n<br>\n\n",
+  );
   expect(activitySection).toMatch(/\| Repository\s*\|\s*Discussions\s*\|/);
   expect(activitySection).toContain(
     "[1](https://github.com/other/example/discussions?discussions_q=author%3Anktnet1)",

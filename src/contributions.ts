@@ -226,6 +226,18 @@ export const languageFor = (config: Config, repository: Repository) =>
     ([name]) => name.toLowerCase() === repository.full_name.toLowerCase(),
   )?.[1] ?? repository.language;
 
+const renderDetails = (summary: string, table: string) =>
+  [
+    "<details>",
+    `<summary>${summary}</summary>`,
+    "",
+    "<br>",
+    "",
+    table,
+    "",
+    "</details>",
+  ].join("\n");
+
 const renderActivity = (activity: Activity, username: string): string[] =>
   (["issues", "discussions"] as const).flatMap((kind) => {
     const rows = activityRows(activity, kind);
@@ -235,19 +247,18 @@ const renderActivity = (activity: Activity, username: string): string[] =>
     const total = rows.reduce((sum, repo) => sum + repo[kind].length, 0);
     const label = kind === "issues" ? "Issues" : "Discussions";
     return [
-      [
-        "<details>",
-        `<summary>${label} (${formatCount.format(total)})</summary>`,
-        "",
-        `| Repository | ${label} |`,
-        "| :--- | ---: |",
-        ...rows.map(
-          (repo) =>
-            `| [${plain(repo.name)}](https://github.com/${repo.name}) | [${formatCount.format(repo[kind].length)}](${activityUrl(repo.name, username, kind)}) |`,
-        ),
-        "",
-        "</details>",
-      ].join("\n"),
+      `### ${label}`,
+      renderDetails(
+        `${label} (${formatCount.format(total)})`,
+        [
+          `| Repository | ${label} |`,
+          "| :--- | ---: |",
+          ...rows.map(
+            (repo) =>
+              `| [${plain(repo.name)}](https://github.com/${repo.name}) | [${formatCount.format(repo[kind].length)}](${activityUrl(repo.name, username, kind)}) |`,
+          ),
+        ].join("\n"),
+      ),
     ];
   });
 
@@ -263,6 +274,7 @@ export const render = (
       : [`Interactive view: <${config.pagesUrl}>`];
   if (items.length === 0) {
     return [
+      "### Pull Requests",
       "*No matching public merged pull requests.*",
       ...pagesLink,
       ...activitySections,
@@ -336,7 +348,7 @@ export const render = (
     0,
   );
   const summary = `**${formatCount.format(items.length)} external ${items.length === 1 ? "repository" : "repositories"}** &middot; **${formatCount.format(totalPRs)} merged ${totalPRs === 1 ? "PR" : "PRs"}**`;
-  const sections = [summary, ...pagesLink];
+  const sections = ["### Pull Requests", summary, ...pagesLink];
   const [visibleRows, secondaryRows, documentationRows, deprioritizedRows] =
     rowsByPriority;
   if (visibleRows.length > 0) {
@@ -348,16 +360,7 @@ export const render = (
     ...deprioritizedRows,
   ];
   if (collapsedRows.length > 0) {
-    sections.push(
-      [
-        "<details>",
-        "<summary>More contributions</summary>",
-        "",
-        table(collapsedRows),
-        "",
-        "</details>",
-      ].join("\n"),
-    );
+    sections.push(renderDetails("More contributions", table(collapsedRows)));
   }
   return [...sections, ...activitySections].join("\n\n");
 };

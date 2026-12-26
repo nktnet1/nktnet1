@@ -199,6 +199,8 @@ Language names refresh on generation, while star badges update independently. Th
 language of the contributed PRs.
 
 ```markdown
+### Pull Requests
+
 **1 external repository** &middot; **2 merged PRs**
 
 | Repository                                        |                                                                      Pull Requests |                                                                                                                                                            Stars |
@@ -310,8 +312,9 @@ public external repositories. Both open and closed items are counted. Comments,
 replies, reviews, and unmerged PRs are not counted. The activity collection honours
 owner and repository exclusions but not the minimum stars or merged PR thresholds,
 so repositories with no merged PRs can appear here. Only public repository details and contribution item numbers are published. The README shows separate, collapsed **Issues** and
-**Discussions** tables with a total in each heading and linked per-repository
-counts. Empty categories are omitted. Each count links directly to the
+**Discussions** tables under their own headings, with a total in each collapsed
+summary and linked per-repository counts. Pull Requests has its own heading, and
+all collapsed tables have space below their summary. Empty activity categories are omitted. Each count links directly to the
 repository's GitHub issues or discussions search filtered by author, rather
 than listing individual items.
 

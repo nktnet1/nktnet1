@@ -353,6 +353,8 @@ describe("render", () => {
     ]);
     expect(result).toBe(
       [
+        "### Pull Requests",
+        "",
         "**2 external repositories** &middot; **3 merged PRs**",
         "",
         "| Repository | Pull Requests | Stars |",
@@ -368,10 +370,13 @@ describe("render", () => {
     const pagesUrl = "https://nktnet1.github.io/nktnet1/";
     const original = render(config(), items);
     expect(render(config({ pagesUrl }), items)).toBe(
-      original.replace("\n\n", `\n\nInteractive view: <${pagesUrl}>\n\n`),
+      original.replace(
+        "\n\n| Repository",
+        `\n\nInteractive view: <${pagesUrl}>\n\n| Repository`,
+      ),
     );
     expect(render(config({ pagesUrl }), [])).toBe(
-      `*No matching public merged pull requests.*\n\nInteractive view: <${pagesUrl}>`,
+      `### Pull Requests\n\n*No matching public merged pull requests.*\n\nInteractive view: <${pagesUrl}>`,
     );
   });
 
@@ -386,7 +391,7 @@ describe("render", () => {
       },
       { repository: repository("other/no-desc"), numbers: [1] },
     ]);
-    expect(result.split("\n")[2]).toBe(
+    expect(result.split("\n")[4]).toBe(
       "| Repository | Pull Requests | Stars | Description | PR links |",
     );
     expect(result).toContain("🌈 Useful &#124; &#91;link&#93;");
@@ -394,7 +399,7 @@ describe("render", () => {
     expect(result).not.toContain("/pull/2");
     expect(result).not.toContain("<!-- contributions:end -->");
     expect(result).not.toContain("[link]");
-    expect(result.split("\n")).toHaveLength(6);
+    expect(result.split("\n")).toHaveLength(8);
     expect(result).toContain("(https://github.com/other/no-desc) |  | [#1]");
   });
 
@@ -482,8 +487,8 @@ describe("render", () => {
     expect(result).toContain(
       `https://img.shields.io/static/v1?label=&message=${encoded}&color=${color}&style=flat-square`,
     );
-    expect(result.split("\n")).toHaveLength(5);
-    expect(result.split("\n")[4].split("|")).toHaveLength(5);
+    expect(result.split("\n")).toHaveLength(7);
+    expect(result.split("\n")[6].split("|")).toHaveLength(5);
   });
 
   it("does not change Markdown when only a repository's star count changes", () => {
@@ -498,7 +503,7 @@ describe("render", () => {
       numbers: [1],
     }));
     const result = render(config({ showStars: false }), items);
-    expect(result.split("\n")).toHaveLength(37);
+    expect(result.split("\n")).toHaveLength(39);
     expect(result).toContain(
       "**33 external repositories** &middot; **33 merged PRs**",
     );
@@ -538,12 +543,14 @@ describe("render", () => {
       items,
     );
     const table = (rows: typeof items) =>
-      render(config(settings), rows).split("\n\n")[1];
+      render(config(settings), rows).split("\n\n")[2];
     expect(result).toBe(
       [
+        "### Pull Requests",
         "**6 external repositories** &middot; **8 merged PRs**",
         table(items.slice(0, 2)),
         "<details>\n<summary>More contributions</summary>",
+        "<br>",
         table([items[4], items[3], items[5], items[2]]),
         "</details>",
       ].join("\n\n"),
@@ -560,8 +567,8 @@ describe("render", () => {
     const result = render(config({ [priorityList]: ["other/docs"] }), items);
     expect(result).toBe(
       `${original.replace(
-        "\n\n",
-        "\n\n<details>\n<summary>More contributions</summary>\n\n",
+        "\n\n| Repository",
+        "\n\n<details>\n<summary>More contributions</summary>\n\n<br>\n\n| Repository",
       )}\n\n</details>`,
     );
   });
@@ -593,8 +600,12 @@ describe("render", () => {
       { name: "other/activity_only", issues: [], discussions: [6] },
     ];
     const issues = [
+      "### Issues",
+      "",
       "<details>",
       "<summary>Issues (2)</summary>",
+      "",
+      "<br>",
       "",
       "| Repository | Issues |",
       "| :--- | ---: |",
@@ -603,8 +614,12 @@ describe("render", () => {
       "</details>",
     ].join("\n");
     const discussions = [
+      "### Discussions",
+      "",
       "<details>",
       "<summary>Discussions (1)</summary>",
+      "",
+      "<br>",
       "",
       "| Repository | Discussions |",
       "| :--- | ---: |",
@@ -618,7 +633,7 @@ describe("render", () => {
     );
     expect(render(settings, items, [])).toBe(prOnly);
     expect(render(settings, [], activity)).toBe(
-      `*No matching public merged pull requests.*\n\n${issues}\n\n${discussions}`,
+      `### Pull Requests\n\n*No matching public merged pull requests.*\n\n${issues}\n\n${discussions}`,
     );
     expect(render(settings, items, [activity[0]])).toBe(
       `${prOnly}\n\n${issues}`,
@@ -645,6 +660,8 @@ describe("render", () => {
     ]);
     expect(result).toBe(
       [
+        "### Pull Requests",
+        "",
         "**1 external repository** &middot; **1 merged PR**",
         "",
         "| Repository | Pull Requests |",
@@ -653,7 +670,7 @@ describe("render", () => {
       ].join("\n"),
     );
     expect(render(config(), [])).toBe(
-      "*No matching public merged pull requests.*",
+      "### Pull Requests\n\n*No matching public merged pull requests.*",
     );
   });
 });

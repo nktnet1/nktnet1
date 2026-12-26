@@ -3,6 +3,8 @@
 ## External Open Source Contributions
 
 <!-- contributions:start -->
+### Pull Requests
+
 **36 external repositories** &middot; **145 merged PRs**
 
 Interactive view: <https://nktnet1.github.io/nktnet1/>
@@ -37,6 +39,8 @@ Interactive view: <https://nktnet1.github.io/nktnet1/>
 <details>
 <summary>More contributions</summary>
 
+<br>
+
 | Repository                                                                                                  |                                                                                                   Pull Requests |                                                                                                                                                                                                                                                   Stars | Language                                                                                                 |
 | :---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------- |
 | [DefinitelyTyped/DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped)                       |            [2](https://github.com/DefinitelyTyped/DefinitelyTyped/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) |                                  [![Stars for DefinitelyTyped/DefinitelyTyped](https://img.shields.io/github/stars/DefinitelyTyped/DefinitelyTyped?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/DefinitelyTyped/DefinitelyTyped) | ![TypeScript](https://img.shields.io/static/v1?label=&message=TypeScript&color=3178c6&style=flat-square) |
@@ -54,8 +58,12 @@ Interactive view: <https://nktnet1.github.io/nktnet1/>
 
 </details>
 
+### Issues
+
 <details>
 <summary>Issues (138)</summary>
+
+<br>
 
 | Repository                                                                                                                |                                                                                                         Issues |
 | :------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------: |
@@ -135,8 +143,12 @@ Interactive view: <https://nktnet1.github.io/nktnet1/>
 
 </details>
 
+### Discussions
+
 <details>
 <summary>Discussions (51)</summary>
+
+<br>
 
 | Repository                                                                                                                          |                                                                                                               Discussions |
 | :---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------: |
