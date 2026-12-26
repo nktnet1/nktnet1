@@ -42,6 +42,10 @@ const repo: Repository = {
 const prs = [{ repository_url: "other/example", number: 1 }];
 const fixture = () => ({
   search: vi.fn<GitHubClient["search"]>().mockResolvedValue(prs),
+  searchIssues: vi.fn<GitHubClient["searchIssues"]>().mockResolvedValue(prs),
+  searchDiscussions: vi
+    .fn<GitHubClient["searchDiscussions"]>()
+    .mockResolvedValue(prs),
   repository: vi.fn<GitHubClient["repository"]>().mockResolvedValue(repo),
 });
 const options = (
@@ -241,4 +245,25 @@ describe("local GitHub cache", () => {
     expect(await cacheClient(client, opts).search("nktnet1")).toEqual(prs);
     expect(opts.onWarning).toHaveBeenCalledOnce();
   });
+});
+
+it("caches issues and discussions separately from PRs and supports offline reads", async () => {
+  const opts = options();
+  const first = fixture();
+  const cached = cacheClient(first, opts);
+  const issues = [{ repository_url: "other/example", number: 2 }];
+  const discussions = [{ repository_url: "other/example", number: 3 }];
+  first.searchIssues.mockResolvedValue(issues);
+  first.searchDiscussions.mockResolvedValue(discussions);
+  expect(await cached.search("example")).toEqual(prs);
+  expect(await cached.searchIssues("example")).toEqual(issues);
+  expect(await cached.searchDiscussions("example")).toEqual(discussions);
+  const next = fixture();
+  const offline = cacheClient(next, { ...opts, offline: true });
+  expect(await offline.searchIssues("example")).toEqual(issues);
+  expect(await offline.searchDiscussions("example")).toEqual(discussions);
+  expect(next.searchIssues).not.toHaveBeenCalled();
+  expect(next.searchDiscussions).not.toHaveBeenCalled();
+  expect(opts.onHit).toHaveBeenCalledWith("issues", expect.any(Number));
+  expect(opts.onHit).toHaveBeenCalledWith("discussions", expect.any(Number));
 });

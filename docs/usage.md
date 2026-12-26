@@ -44,12 +44,13 @@ APIs and `util.styleText`, with Commander and Valibot.
    transitive dependencies too. The workflows use a frozen install if the lockfile
    is present. Run `pnpm update --latest` when you deliberately want to upgrade
    dependencies, keep Vitest and its coverage provider aligned, and rerun the checks.
-4. Review `contributions.json` and optionally provide a GitHub token. To avoid
+4. Review `contributions.json` and provide a GitHub token if tracking other activity
+   (optional for PR-only mode). To avoid
    putting a token into shell history, you can use GitHub CLI (`gh auth login`)
    and `GH_TOKEN="$(gh auth token)" pnpm contributions generate`. Alternatively,
    set `GH_TOKEN` in a local `.env` file (ignored by Git) or export it from your
    shell. Do not commit tokens. `GITHUB_TOKEN` is the fallback variable. Public
-   searches work without authentication, but GitHub imposes much lower limits.
+   PR searches work without authentication, but GitHub imposes much lower limits.
 5. Validate and preview, then write when you are happy with the output:
 
    ```sh
@@ -105,6 +106,7 @@ defaults shown below. The names in the lists are examples. The checked-in
   "documentationRepositories": ["example-org/docs"],
   "deprioritizedRepositories": ["example-org/curated-list"],
   "minimumMergedPRs": 1,
+  "trackActivity": false,
   "sortBy": "weighted",
   "showDescriptions": false,
   "showStars": true,
@@ -115,25 +117,26 @@ defaults shown below. The names in the lists are examples. The checked-in
 }
 ```
 
-| Key                         | Meaning                                                                                                                               |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `username`                  | GitHub login whose merged PRs are searched; repositories it owns are always excluded.                                                 |
-| `pagesUrl`                  | Optional absolute HTTP(S) URL for the interactive view link above the generated table.                                                |
-| `excludeRepositories`       | Exact `owner/repo` names to exclude, case-insensitive.                                                                                |
-| `excludeOwners`             | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown. |
-| `minimumStars`              | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                        |
-| `includeRepositories`       | Case-insensitive exact `owner/repo` names exempt from the star threshold only, such as official companion repositories.               |
-| `secondaryRepositories`     | Case-insensitive exact `owner/repo` names to place below regular repositories but above documentation (default `[]`).                 |
-| `documentationRepositories` | Case-insensitive exact `owner/repo` names to place below secondary repositories but above the final tier (default `[]`).              |
-| `deprioritizedRepositories` | Case-insensitive exact `owner/repo` names to place below all other matching repositories, regardless of sorting mode (default `[]`).  |
-| `minimumMergedPRs`          | Positive integer; repositories below this count are omitted.                                                                          |
-| `sortBy`                    | `weighted` (default), `stars`, `contributions`, or `name`. Numeric sorts are descending, with alphabetical tie-breaks.                |
-| `showDescriptions`          | Include an optional description column (default `false`).                                                                             |
-| `showStars`                 | Include live Shields.io star badges (default `true`).                                                                                 |
-| `showLanguage`              | Include Shields.io primary-language name badges (default `false`, enabled in the profile configuration).                              |
-| `cacheTtlSeconds`           | Cache lifetime in seconds (default `3600`). Set to `0` to disable reads and writes.                                                   |
-| `languageOverrides`         | Map of canonical `owner/repo` names to explicit display labels, matched case-insensitively (default `{}`).                            |
-| `maxPRLinks`                | Integer from 0 to 100, default `0`. Positive values add a column of individual PR links, highest numbers first.                       |
+| Key                         | Meaning                                                                                                                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `username`                  | GitHub login whose merged PRs are searched; repositories it owns are always excluded.                                                                                                                               |
+| `pagesUrl`                  | Optional absolute HTTP(S) URL for the interactive view link above the generated table.                                                                                                                              |
+| `excludeRepositories`       | Exact `owner/repo` names to exclude, case-insensitive.                                                                                                                                                              |
+| `excludeOwners`             | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown.                                                                               |
+| `minimumStars`              | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                                                                                                      |
+| `includeRepositories`       | Case-insensitive exact `owner/repo` names exempt from the star threshold only, such as official companion repositories.                                                                                             |
+| `secondaryRepositories`     | Case-insensitive exact `owner/repo` names to place below regular repositories but above documentation (default `[]`).                                                                                               |
+| `documentationRepositories` | Case-insensitive exact `owner/repo` names to place below secondary repositories but above the final tier (default `[]`).                                                                                            |
+| `deprioritizedRepositories` | Case-insensitive exact `owner/repo` names to place below all other matching repositories, regardless of sorting mode (default `[]`).                                                                                |
+| `minimumMergedPRs`          | Positive integer; repositories below this count are omitted.                                                                                                                                                        |
+| `trackActivity`             | Collect authored public issues and discussions in a collapsed README table and the Pages snapshot (default `false`, enabled for this profile). Requires an authenticated token with public Discussions read access. |
+| `sortBy`                    | `weighted` (default), `stars`, `contributions`, or `name`. Numeric sorts are descending, with alphabetical tie-breaks.                                                                                              |
+| `showDescriptions`          | Include an optional description column (default `false`).                                                                                                                                                           |
+| `showStars`                 | Include live Shields.io star badges (default `true`).                                                                                                                                                               |
+| `showLanguage`              | Include Shields.io primary-language name badges (default `false`, enabled in the profile configuration).                                                                                                            |
+| `cacheTtlSeconds`           | Cache lifetime in seconds (default `3600`). Set to `0` to disable reads and writes.                                                                                                                                 |
+| `languageOverrides`         | Map of canonical `owner/repo` names to explicit display labels, matched case-insensitively (default `{}`).                                                                                                          |
+| `maxPRLinks`                | Integer from 0 to 100, default `0`. Positive values add a column of individual PR links, highest numbers first.                                                                                                     |
 
 The profile configuration uses a 100-star minimum, with exceptions for
 `Dokploy/website`, `gotenberg/gotenberg.dev`, `xabd/PrivacyScanner` and
@@ -213,7 +216,7 @@ pnpm contributions --help
 
 ## Local cache
 
-Successful, complete PR searches and public repository metadata are cached in
+Successful, complete PR, issue and discussion searches and public repository metadata are cached in
 `.cache/github-contributions/` next to the configuration file. Entries normally expire
 individually after `cacheTtlSeconds` (one hour by default). Repeated previews,
 README generation reuses fresh entries, so adjusting filters,
@@ -261,8 +264,9 @@ to Git. The built-in `GITHUB_TOKEN` is used by default. If your repository's
 installation-scoped token cannot return the full public search results or you
 encounter rate limits, add a repository Actions secret named
 `CONTRIBUTIONS_TOKEN` with a minimally privileged token that can read the public
-GitHub REST API. Prefer a fine-grained personal access token with only public
-read access; no write permission is needed on that token. The separate built-in
+GitHub REST and GraphQL APIs. Use a fine-grained personal access token with
+public read access where supported, including Discussions read access when
+`trackActivity` is enabled; no write permission is needed on that token. The separate built-in
 workflow token handles the generated output commit. Confirm the generated results against
 GitHub's search before relying on automatic updates.
 
@@ -292,6 +296,39 @@ only public repositories owned by others are included. The generated README
 summary also identifies the repositories as external. The README heading is
 outside the generation markers; to use the same heading as the site, change it
 manually to `## External Open Source Contributions`.
+
+### Other activity
+
+Merged PRs remain the default view and the sole input to the main README table,
+PR totals, ranking and priority tiers. With `trackActivity: true`, generation
+also collects issues opened and discussions started by the configured user, in
+public external repositories. Both open and closed items are counted. Comments,
+replies, reviews, and unmerged PRs are not counted. The activity collection honours
+owner and repository exclusions but not the minimum stars or merged PR thresholds,
+so repositories with no merged PRs can appear here. Only repository names and item
+numbers are published. The README shows repository counts in a separate, collapsed
+**Issues and discussions** table when activity exists. On Pages, each count can be
+expanded to open individual items.
+
+Select the **Other activity** tab on Pages, or use `?view=activity` in the URL.
+Select **Pull requests** to return to the default tab. The alternate view has its
+own repository search and totals. It is hidden by default, not private: the data is
+part of the public README and Pages snapshot. Older snapshots without activity
+remain valid and do not show tabs; an empty collected activity list shows zero
+counts.
+
+Issues use GitHub REST search and discussions use authenticated GraphQL search.
+Use `GH_TOKEN` (or `GITHUB_TOKEN`) with read access to public Discussions. If the
+workflow's installation token cannot access external Discussions, configure
+`CONTRIBUTIONS_TOKEN` with an appropriate read-only token (GitHub documents the
+`public_repo` scope for classic tokens). Incomplete results, GraphQL errors or
+searches exceeding the 1,000-result limit abort generation before writing, rather
+than publishing misleading zero or partial counts. Activity searches use separate
+cache entries and support `--refresh` and `--offline`. Disable `trackActivity` if
+you want PR-only generation without an authenticated Discussions search. Preview
+mode includes the same activity table as write mode, without changing either file.
+
+### Main pull request view
 
 The site indexes repository names, public descriptions, GitHub topics, primary
 languages and licences with ZBSearch. Prefix matching and relevance ranking are
@@ -394,8 +431,9 @@ metadata and star counts can change independently. The Pages workflow reuses the
 uploaded snapshot when its commit matches the checked-out `main`, otherwise it
 generates fresh data. This explicit workflow call covers automated README commits
 made with `GITHUB_TOKEN`, which do not trigger a separate push workflow.
-Deployment uses the built-in token by default and does not require a separate
-secret or a `gh-pages` branch. Deployments are serialised separately from
+Deployment uses the built-in token by default. If it cannot read external
+Discussions, set `CONTRIBUTIONS_TOKEN` or disable `trackActivity`. No `gh-pages`
+branch is required. Deployments are serialised separately from
 refreshes, with the newest pending deployment replacing any older pending
 deployment. Each build checks out the latest `main`, so queued deployments use
 current profile content.

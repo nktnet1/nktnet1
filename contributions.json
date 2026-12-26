@@ -30,6 +30,7 @@
     "gianklug/wearewaylandnow"
   ],
   "minimumMergedPRs": 1,
+  "trackActivity": true,
   "sortBy": "weighted",
   "showDescriptions": false,
   "showStars": true,

@@ -94,6 +94,7 @@ describe("configuration", () => {
       documentationRepositories: [],
       deprioritizedRepositories: [],
       minimumMergedPRs: 1,
+      trackActivity: false,
       sortBy: "weighted",
       showDescriptions: false,
       showStars: true,

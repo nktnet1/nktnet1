@@ -24,13 +24,15 @@ const PublicRepositorySchema = v.pipe(
   ),
 );
 
+type CacheKind = "search" | "issues" | "discussions" | "repository";
+
 interface CacheOptions {
   directory: string;
   ttlSeconds: number;
   refresh: boolean;
   offline?: boolean;
   token: string | undefined;
-  onHit: (kind: "search" | "repository", ageMs: number) => void;
+  onHit: (kind: CacheKind, ageMs: number) => void;
   onWarning: () => void;
 }
 
@@ -51,7 +53,7 @@ export const cacheClient = (
     .update(JSON.stringify([1, options.token ?? null]))
     .digest("hex");
   const load = async <T>(
-    kind: "search" | "repository",
+    kind: CacheKind,
     key: string,
     schema: v.GenericSchema<unknown, T>,
     fetchValue: () => Promise<T>,
@@ -118,6 +120,14 @@ export const cacheClient = (
     search: (username) =>
       load("search", username, SearchCacheSchema, () =>
         client.search(username),
+      ),
+    searchIssues: (username) =>
+      load("issues", username, SearchCacheSchema, () =>
+        client.searchIssues(username),
+      ),
+    searchDiscussions: (username) =>
+      load("discussions", username, SearchCacheSchema, () =>
+        client.searchDiscussions(username),
       ),
     repository: (name) =>
       load("repository", name, PublicRepositorySchema, () =>

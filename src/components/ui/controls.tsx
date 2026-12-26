@@ -2,7 +2,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { type ClassValue, clsx } from "clsx";
 import { Check } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
+import { DropdownMenu, Tabs as TabsPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { twMerge } from "tailwind-merge";
 
@@ -103,4 +103,34 @@ export const MenuItem = (props: ComponentProps<typeof DropdownMenu.Item>) => (
 
 export const MenuSeparator = () => (
   <DropdownMenu.Separator className="my-1 h-px bg-line" />
+);
+
+export const Tabs = TabsPrimitive.Root;
+
+export const TabsList = (props: ComponentProps<typeof TabsPrimitive.List>) => (
+  <TabsPrimitive.List
+    data-slot="tabs-list"
+    className="mt-5 inline-flex h-9 w-fit max-w-full items-center gap-1 rounded-lg bg-subtle p-1 text-muted"
+    {...props}
+  />
+);
+
+export const TabsTrigger = (
+  props: ComponentProps<typeof TabsPrimitive.Trigger>,
+) => (
+  <TabsPrimitive.Trigger
+    data-slot="tabs-trigger"
+    className="inline-flex h-full flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-md border border-transparent px-3 text-sm font-medium transition-colors outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-link data-[state=active]:border-line data-[state=active]:bg-panel data-[state=active]:text-ink data-[state=active]:shadow-xs"
+    {...props}
+  />
+);
+
+export const TabsContent = (
+  props: ComponentProps<typeof TabsPrimitive.Content>,
+) => (
+  <TabsPrimitive.Content
+    data-slot="tabs-content"
+    className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-link"
+    {...props}
+  />
 );

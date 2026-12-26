@@ -4,6 +4,7 @@ import * as v from "valibot";
 import { type Contribution, languageFor } from "./contributions.ts";
 import { expandEmojiShortcodes } from "./emoji.ts";
 import {
+  type Activity,
   type Config,
   HomepageSchema,
   ProfileSchema,
@@ -26,9 +27,14 @@ const homepageLink = (homepage: Repository["homepage"]) => {
   return parsed.success ? parsed.output : undefined;
 };
 
-export const createProfile = (config: Config, items: Contribution[]) =>
+export const createProfile = (
+  config: Config,
+  items: Contribution[],
+  activity?: Activity,
+) =>
   v.parse(ProfileSchema, {
     username: config.username,
+    activity,
     repositories: items.map(({ repository, numbers }) => ({
       name: repository.full_name,
       stars: repository.stargazers_count,

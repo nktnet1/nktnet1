@@ -13,7 +13,7 @@ pre-commit:
       priority: 3
       glob:
         - contributions.json
-        - "src/{cache,cli,contributions,emoji,github,languages,main,profile,readme,schemas}.ts"
+        - "src/{activity,cache,cli,contributions,emoji,github,languages,main,profile,readme,schemas}.ts"
         - biome.json
         - lefthook.yaml
         - package.json

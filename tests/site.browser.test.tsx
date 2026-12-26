@@ -1,5 +1,5 @@
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import "../pages/style.css";
@@ -703,5 +703,153 @@ describe("Static contribution site", () => {
       root.unmount();
       container.remove();
     }
+  });
+});
+
+describe("Other activity view", () => {
+  const withActivity: Profile = {
+    ...profile,
+    activity: [
+      { name: "owner/beta", issues: [12, 7], discussions: [3] },
+      { name: "other/issue-only", issues: [8], discussions: [] },
+      { name: "other/discussion-only", issues: [], discussions: [9] },
+    ],
+  };
+  it("keeps the PR dashboard as default and switches to separate searchable totals and item links", async () => {
+    await render(
+      <NuqsTestingAdapter hasMemory>
+        <App profile={withActivity} />
+      </NuqsTestingAdapter>,
+    );
+    await expect
+      .element(
+        page.getByText("36 pull requests across 4 public repositories.", {
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("columnheader", { name: "Issues" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("tab", { name: "Pull requests" }))
+      .toHaveAttribute("aria-selected", "true");
+    await userEvent.click(page.getByRole("tab", { name: "Other activity" }));
+    await expect
+      .element(page.getByRole("tab", { name: "Other activity" }))
+      .toHaveAttribute("aria-selected", "true");
+    await expect
+      .element(page.getByRole("tabpanel", { name: "Other activity" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("heading", { name: "Other Activity" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("columnheader", { name: "Pull Requests" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(page.getByText("Issues opened", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByText("Discussions started", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "other/issue-only" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "other/discussion-only" }))
+      .toBeVisible();
+    await userEvent.click(page.getByLabelText("View issues in owner/beta (2)"));
+    await expect
+      .element(page.getByRole("link", { name: "#12" }))
+      .toHaveAttribute("href", "https://github.com/owner/beta/issues/12");
+    await userEvent.click(
+      page.getByLabelText("View discussions in owner/beta (1)"),
+    );
+    await expect
+      .element(page.getByRole("link", { name: "#3" }))
+      .toHaveAttribute("href", "https://github.com/owner/beta/discussions/3");
+    await userEvent.fill(
+      page.getByRole("searchbox", { name: "Search other activity" }),
+      "MISSING",
+    );
+    await expect
+      .element(page.getByText("No matching repositories."))
+      .toBeVisible();
+    await userEvent.fill(
+      page.getByRole("searchbox", { name: "Search other activity" }),
+      "ISSUE-ONLY",
+    );
+    await expect
+      .element(page.getByRole("link", { name: "other/issue-only" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "owner/beta" }))
+      .not.toBeInTheDocument();
+    await userEvent.click(page.getByRole("tab", { name: "Pull requests" }));
+    await expect
+      .element(
+        page.getByText("36 pull requests across 4 public repositories.", {
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+  });
+  it("supports keyboard navigation and preserves the PR query when switching tabs", async () => {
+    const onUrlUpdate = vi.fn();
+    await render(
+      <NuqsTestingAdapter
+        hasMemory
+        searchParams="?q=database"
+        onUrlUpdate={onUrlUpdate}
+      >
+        <App profile={withActivity} />
+      </NuqsTestingAdapter>,
+    );
+    const prTab = page.getByRole("tab", { name: "Pull requests" });
+    const activityTab = page.getByRole("tab", { name: "Other activity" });
+    await prTab.click();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(activityTab).toHaveAttribute("aria-selected", "true");
+    await expect
+      .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.get("view"))
+      .toBe("activity");
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect.element(prTab).toHaveAttribute("aria-selected", "true");
+    await expect
+      .element(page.getByRole("searchbox", { name: "Search", exact: true }))
+      .toHaveValue("database");
+    await expect
+      .poll(() => onUrlUpdate.mock.lastCall?.[0].searchParams.get("view"))
+      .toBeNull();
+  });
+  it("deep links to empty activity and hides the switch for older snapshots", async () => {
+    const empty = await render(
+      <NuqsTestingAdapter searchParams="?view=activity">
+        <App profile={{ ...profile, activity: [] }} />
+      </NuqsTestingAdapter>,
+    );
+    await expect
+      .element(page.getByText("No other activity found."))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("tab", { name: "Other activity" }))
+      .toHaveAttribute("aria-selected", "true");
+    await empty.unmount();
+    await render(
+      <NuqsTestingAdapter searchParams="?view=activity">
+        <App profile={profile} />
+      </NuqsTestingAdapter>,
+    );
+    await expect
+      .element(
+        page.getByRole("heading", {
+          name: "External Open Source Contributions",
+        }),
+      )
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("tablist", { name: "Contribution views" }))
+      .not.toBeInTheDocument();
   });
 });

@@ -735,3 +735,113 @@ describe("CLI", () => {
     expect(io.err.mock.calls.flat().join("")).toContain("offline");
   });
 });
+
+it("writes a collapsed activity table and separate snapshot, and reuses them offline", async () => {
+  await writeFile(
+    configPath,
+    JSON.stringify({ username: "nktnet1", trackActivity: true }),
+  );
+  const io = output();
+  const env = { GH_TOKEN: "token" };
+  const fetcher = fetchFixture()
+    .mockResolvedValueOnce(
+      Response.json({
+        total_count: 1,
+        incomplete_results: false,
+        items: [
+          {
+            repository_url: "https://api.github.com/repos/other/example",
+            number: 11,
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        data: {
+          search: {
+            discussionCount: 1,
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: [
+              {
+                number: 15,
+                repository: {
+                  nameWithOwner: "other/example",
+                  visibility: "PUBLIC",
+                },
+              },
+            ],
+          },
+        },
+      }),
+    );
+  expect(await run(args("generate"), env, fetcher, io)).toBe(0);
+  expect(io.out.mock.calls.flat().join("")).toContain(
+    "<summary>Issues and discussions</summary>",
+  );
+  expect(await readFile(readmePath, "utf8")).toBe(original);
+  await expect(
+    readFile(join(directory, "contributions-data.json"), "utf8"),
+  ).rejects.toMatchObject({ code: "ENOENT" });
+  expect(
+    await run(
+      args("generate", "--write", "--offline"),
+      env,
+      vi.fn<typeof fetch>(),
+      io,
+    ),
+  ).toBe(0);
+  const readme = await readFile(readmePath, "utf8");
+  expect(readme).toContain("other/example");
+  expect(readme).toContain(
+    "**1 external repository** &middot; **1 merged PR**",
+  );
+  const [prSection, activitySection] = readme.split(
+    "<details>\n<summary>Issues and discussions</summary>",
+  );
+  expect(prSection).not.toContain("Discussions");
+  expect(prSection).not.toContain("Issues");
+  expect(activitySection).toMatch(
+    /\| Repository\s*\| Issues\s*\| Discussions\s*\|/,
+  );
+  expect(activitySection).toMatch(
+    /\| \[other\/example\]\(https:\/\/github\.com\/other\/example\)\s*\|\s*1\s*\|\s*1\s*\|/,
+  );
+  expect(activitySection).toContain("</details>");
+  const path = join(directory, "contributions-data.json");
+  const data = JSON.parse(await readFile(path, "utf8"));
+  expect(data.activity).toEqual([
+    { name: "other/example", issues: [11], discussions: [15] },
+  ]);
+  expect(data.repositories[0].mergedPRs).toBe(1);
+  expect(logs(io)).toContain("1 repositories with other activity");
+  const offline = vi.fn<typeof fetch>();
+  expect(
+    await run(args("generate", "--write", "--offline"), env, offline, io),
+  ).toBe(0);
+  expect(offline).not.toHaveBeenCalled();
+  expect(logs(io)).toContain("issues search");
+  expect(logs(io)).toContain("discussions search");
+  expect(await readFile(readmePath, "utf8")).toBe(readme);
+  expect(JSON.parse(await readFile(path, "utf8"))).toEqual(data);
+});
+
+it("does not overwrite either artifact when activity collection fails", async () => {
+  await writeFile(
+    configPath,
+    JSON.stringify({ username: "nktnet1", trackActivity: true }),
+  );
+  const path = join(directory, "contributions-data.json");
+  await writeFile(path, "old snapshot");
+  const fetcher = fetchFixture()
+    .mockResolvedValueOnce(
+      Response.json({ total_count: 0, incomplete_results: false, items: [] }),
+    )
+    .mockResolvedValueOnce(Response.json({ errors: [{ message: "denied" }] }));
+  const io = output();
+  expect(
+    await run(args("generate", "--write"), { GH_TOKEN: "token" }, fetcher, io),
+  ).toBe(1);
+  expect(await readFile(readmePath, "utf8")).toBe(original);
+  expect(await readFile(path, "utf8")).toBe("old snapshot");
+});

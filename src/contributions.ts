@@ -2,7 +2,7 @@ import { stripVTControlCharacters } from "node:util";
 import { expandEmojiShortcodes } from "./emoji.ts";
 import type { GitHubClient } from "./github.ts";
 import { languageStyle } from "./languages.ts";
-import type { Config, Repository } from "./schemas.ts";
+import type { Activity, Config, Repository } from "./schemas.ts";
 
 export interface Contribution {
   repository: Repository;
@@ -62,7 +62,7 @@ export type RepositoryProgress =
 
 export const collect = async (
   config: Config,
-  client: GitHubClient,
+  client: Pick<GitHubClient, "search" | "repository">,
   onRepository?: (progress: RepositoryProgress) => void,
 ): Promise<Contribution[]> => {
   const owner = config.username.toLowerCase();
@@ -225,15 +225,41 @@ export const languageFor = (config: Config, repository: Repository) =>
     ([name]) => name.toLowerCase() === repository.full_name.toLowerCase(),
   )?.[1] ?? repository.language;
 
-export const render = (config: Config, items: Contribution[]): string => {
+const renderActivity = (activity: Activity): string[] =>
+  activity.length === 0
+    ? []
+    : [
+        [
+          "<details>",
+          "<summary>Issues and discussions</summary>",
+          "",
+          "| Repository | Issues | Discussions |",
+          "| :--- | ---: | ---: |",
+          ...activity.map(
+            ({ name, issues, discussions }) =>
+              `| [${plain(name)}](https://github.com/${name}) | ${formatCount.format(issues.length)} | ${formatCount.format(discussions.length)} |`,
+          ),
+          "",
+          "</details>",
+        ].join("\n"),
+      ];
+
+export const render = (
+  config: Config,
+  items: Contribution[],
+  activity: Activity = [],
+): string => {
+  const activitySections = renderActivity(activity);
   const pagesLink =
     config.pagesUrl === undefined
       ? []
       : [`Interactive view: <${config.pagesUrl}>`];
   if (items.length === 0) {
-    return ["*No matching public merged pull requests.*", ...pagesLink].join(
-      "\n\n",
-    );
+    return [
+      "*No matching public merged pull requests.*",
+      ...pagesLink,
+      ...activitySections,
+    ].join("\n\n");
   }
   const headings = ["Repository", "Pull Requests"];
   const alignment = [":---", "---:"];
@@ -326,5 +352,5 @@ export const render = (config: Config, items: Contribution[]): string => {
       ].join("\n"),
     );
   }
-  return sections.join("\n\n");
+  return [...sections, ...activitySections].join("\n\n");
 };

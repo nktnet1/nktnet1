@@ -23,7 +23,7 @@ const repository = (
 const pr = (name: string, number: number) => ({ repository_url: name, number });
 
 const fixture = () => {
-  const client: GitHubClient = {
+  const client: Pick<GitHubClient, "search" | "repository"> = {
     search: vi
       .fn()
       .mockResolvedValue([
@@ -99,7 +99,7 @@ describe("collect", () => {
       "other/delta",
     ]);
     // The smaller repository wins when repeated contributions outweigh popularity.
-    const client: GitHubClient = {
+    const client: Pick<GitHubClient, "search" | "repository"> = {
       search: vi
         .fn()
         .mockResolvedValue([
@@ -577,6 +577,38 @@ describe("render", () => {
         items,
       ),
     ).toBe(render(config(), items));
+  });
+
+  it("appends a separate collapsed activity table without changing PR totals or priority tiers", () => {
+    const settings = config({
+      trackActivity: true,
+      secondaryRepositories: ["other/docs"],
+    });
+    const items = [
+      { repository: repository("other/repo"), numbers: [2, 1] },
+      { repository: repository("other/docs"), numbers: [3] },
+    ];
+    const activity = [
+      { name: "other/repo", issues: [4, 5], discussions: [] },
+      { name: "other/activity_only", issues: [], discussions: [6] },
+    ];
+    const table = [
+      "<details>",
+      "<summary>Issues and discussions</summary>",
+      "",
+      "| Repository | Issues | Discussions |",
+      "| :--- | ---: | ---: |",
+      "| [other/repo](https://github.com/other/repo) | 2 | 0 |",
+      "| [other/activity&#95;only](https://github.com/other/activity_only) | 0 | 1 |",
+      "",
+      "</details>",
+    ].join("\n");
+    const prOnly = render(settings, items);
+    expect(render(settings, items, activity)).toBe(`${prOnly}\n\n${table}`);
+    expect(render(settings, items, [])).toBe(prOnly);
+    expect(render(settings, [], activity)).toBe(
+      `*No matching public merged pull requests.*\n\n${table}`,
+    );
   });
 
   it("supports hiding stars and renders an empty result", () => {

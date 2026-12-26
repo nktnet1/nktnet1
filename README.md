@@ -53,4 +53,94 @@ Interactive view: <https://nktnet1.github.io/nktnet1/>
 | [gotenberg/awesome-gotenberg](https://github.com/gotenberg/awesome-gotenberg)                               |                [1](https://github.com/gotenberg/awesome-gotenberg/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) |                                              [![Stars for gotenberg/awesome-gotenberg](https://img.shields.io/github/stars/gotenberg/awesome-gotenberg?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/gotenberg/awesome-gotenberg) | ![Markdown](https://img.shields.io/static/v1?label=&message=Markdown&color=083fa1&style=flat-square)     |
 
 </details>
+
+<details>
+<summary>Issues and discussions</summary>
+
+| Repository                                                                                                                          | Issues | Discussions |
+| :---------------------------------------------------------------------------------------------------------------------------------- | -----: | ----------: |
+| [fuma-nama/fumadocs](https://github.com/fuma-nama/fumadocs)                                                                         |     10 |          19 |
+| [Dokploy/dokploy](https://github.com/Dokploy/dokploy)                                                                               |     13 |           6 |
+| [libredb/libredb-studio](https://github.com/libredb/libredb-studio)                                                                 |     17 |           2 |
+| [BinTianqi/OwnDroid](https://github.com/BinTianqi/OwnDroid)                                                                         |      2 |           6 |
+| [ente/ente](https://github.com/ente/ente)                                                                                           |      5 |           1 |
+| [gotenberg/gotenberg](https://github.com/gotenberg/gotenberg)                                                                       |      3 |           3 |
+| [hyprwm/Hyprland](https://github.com/hyprwm/Hyprland)                                                                               |      5 |           1 |
+| [zoom/rivet-javascript](https://github.com/zoom/rivet-javascript)                                                                   |      5 |           0 |
+| [coollabsio/coolify](https://github.com/coollabsio/coolify)                                                                         |      4 |           0 |
+| [airbytehq/airbyte](https://github.com/airbytehq/airbyte)                                                                           |      2 |           1 |
+| [TanStack/router](https://github.com/TanStack/router)                                                                               |      2 |           1 |
+| [better-auth/better-auth](https://github.com/better-auth/better-auth)                                                               |      1 |           1 |
+| [danielkrainas/node-netstat](https://github.com/danielkrainas/node-netstat)                                                         |      2 |           0 |
+| [httptoolkit/esm](https://github.com/httptoolkit/esm)                                                                               |      2 |           0 |
+| [iamr0s/Dhizuku-API](https://github.com/iamr0s/Dhizuku-API)                                                                         |      2 |           0 |
+| [JakeStanger/ironbar](https://github.com/JakeStanger/ironbar)                                                                       |      0 |           2 |
+| [JCMais/node-libcurl](https://github.com/JCMais/node-libcurl)                                                                       |      2 |           0 |
+| [jsforce/jsforce](https://github.com/jsforce/jsforce)                                                                               |      2 |           0 |
+| [nicoespeon/zod-v3-to-v4](https://github.com/nicoespeon/zod-v3-to-v4)                                                               |      2 |           0 |
+| [Prateek-squadron/hyprconf2lua](https://github.com/Prateek-squadron/hyprconf2lua)                                                   |      2 |           0 |
+| [zen-browser/desktop](https://github.com/zen-browser/desktop)                                                                       |      2 |           0 |
+| [acornjs/acorn](https://github.com/acornjs/acorn)                                                                                   |      1 |           0 |
+| [ALEX5402/NewBlackbox](https://github.com/ALEX5402/NewBlackbox)                                                                     |      1 |           0 |
+| [amancevice/docker-superset](https://github.com/amancevice/docker-superset)                                                         |      1 |           0 |
+| [amnezia-vpn/amnezia-client](https://github.com/amnezia-vpn/amnezia-client)                                                         |      1 |           0 |
+| [apache/superset](https://github.com/apache/superset)                                                                               |      1 |           0 |
+| [apify/crawlee](https://github.com/apify/crawlee)                                                                                   |      1 |           0 |
+| [atlassian/pragmatic-drag-and-drop](https://github.com/atlassian/pragmatic-drag-and-drop)                                           |      1 |           0 |
+| [better-auth/better-fetch](https://github.com/better-auth/better-fetch)                                                             |      0 |           1 |
+| [bibekg/react-schedule-selector](https://github.com/bibekg/react-schedule-selector)                                                 |      1 |           0 |
+| [biomejs/biome](https://github.com/biomejs/biome)                                                                                   |      1 |           0 |
+| [caprover/caprover](https://github.com/caprover/caprover)                                                                           |      0 |           1 |
+| [COMP1511UNSW/dcc](https://github.com/COMP1511UNSW/dcc)                                                                             |      1 |           0 |
+| [DevinoSolutions/dokploy-community](https://github.com/DevinoSolutions/dokploy-community)                                           |      1 |           0 |
+| [Dokploy/templates](https://github.com/Dokploy/templates)                                                                           |      1 |           0 |
+| [Droid-ify/client](https://github.com/Droid-ify/client)                                                                             |      1 |           0 |
+| [e18e/module-replacements](https://github.com/e18e/module-replacements)                                                             |      1 |           0 |
+| [electron/electron](https://github.com/electron/electron)                                                                           |      1 |           0 |
+| [emilkowalski/sonner](https://github.com/emilkowalski/sonner)                                                                       |      1 |           0 |
+| [forcedotcom/SFDX-Data-Move-Utility](https://github.com/forcedotcom/SFDX-Data-Move-Utility)                                         |      1 |           0 |
+| [googlesamples/android-testdpc](https://github.com/googlesamples/android-testdpc)                                                   |      1 |           0 |
+| [Gustash/Hyprshot](https://github.com/Gustash/Hyprshot)                                                                             |      1 |           0 |
+| [hyprwm/aquamarine](https://github.com/hyprwm/aquamarine)                                                                           |      1 |           0 |
+| [hyprwm/hyprlock](https://github.com/hyprwm/hyprlock)                                                                               |      1 |           0 |
+| [hyprwm/hyprpicker](https://github.com/hyprwm/hyprpicker)                                                                           |      1 |           0 |
+| [InteractionDesignFoundation/add-event-to-calendar-docs](https://github.com/InteractionDesignFoundation/add-event-to-calendar-docs) |      0 |           1 |
+| [jfromaniello/url-join](https://github.com/jfromaniello/url-join)                                                                   |      1 |           0 |
+| [jonstuebe/date-fns-holiday-us](https://github.com/jonstuebe/date-fns-holiday-us)                                                   |      1 |           0 |
+| [lucide-icons/lucide](https://github.com/lucide-icons/lucide)                                                                       |      1 |           0 |
+| [lukethacoder/lwc-garden](https://github.com/lukethacoder/lwc-garden)                                                               |      0 |           1 |
+| [MM2-0/Kvaesitso](https://github.com/MM2-0/Kvaesitso)                                                                               |      1 |           0 |
+| [nanogiants/nestjs-swagger-api-exception-decorator](https://github.com/nanogiants/nestjs-swagger-api-exception-decorator)           |      1 |           0 |
+| [nestjs/bull](https://github.com/nestjs/bull)                                                                                       |      1 |           0 |
+| [nitrojs/nitro](https://github.com/nitrojs/nitro)                                                                                   |      1 |           0 |
+| [okikio/bundlejs](https://github.com/okikio/bundlejs)                                                                               |      1 |           0 |
+| [onetimesecret/onetimesecret](https://github.com/onetimesecret/onetimesecret)                                                       |      1 |           0 |
+| [OptimalBits/bull](https://github.com/OptimalBits/bull)                                                                             |      1 |           0 |
+| [oramasearch/orama](https://github.com/oramasearch/orama)                                                                           |      1 |           0 |
+| [pastelsky/bundlephobia](https://github.com/pastelsky/bundlephobia)                                                                 |      1 |           0 |
+| [PeerDB-io/peerdb](https://github.com/PeerDB-io/peerdb)                                                                             |      0 |           1 |
+| [philc/vimium](https://github.com/philc/vimium)                                                                                     |      1 |           0 |
+| [pozil/pub-sub-api-node-client](https://github.com/pozil/pub-sub-api-node-client)                                                   |      1 |           0 |
+| [pretalx/pretalx](https://github.com/pretalx/pretalx)                                                                               |      0 |           1 |
+| [pretalx/pretalx-docker](https://github.com/pretalx/pretalx-docker)                                                                 |      1 |           0 |
+| [ryu1kn/csv-writer](https://github.com/ryu1kn/csv-writer)                                                                           |      1 |           0 |
+| [sagebind/curl-rust](https://github.com/sagebind/curl-rust)                                                                         |      1 |           0 |
+| [samuelmeuli/action-electron-builder](https://github.com/samuelmeuli/action-electron-builder)                                       |      1 |           0 |
+| [SFDO-Community/declarative-lookup-rollup-summaries](https://github.com/SFDO-Community/declarative-lookup-rollup-summaries)         |      0 |           1 |
+| [SgtSilvio/android-retrofix](https://github.com/SgtSilvio/android-retrofix)                                                         |      1 |           0 |
+| [shub39/Grit](https://github.com/shub39/Grit)                                                                                       |      1 |           0 |
+| [sindresorhus/file-type](https://github.com/sindresorhus/file-type)                                                                 |      1 |           0 |
+| [Stirling-Tools/Stirling-PDF](https://github.com/Stirling-Tools/Stirling-PDF)                                                       |      1 |           0 |
+| [styfle/packagephobia](https://github.com/styfle/packagephobia)                                                                     |      1 |           0 |
+| [taskforcesh/bullmq](https://github.com/taskforcesh/bullmq)                                                                         |      1 |           0 |
+| [theoephraim/node-google-spreadsheet](https://github.com/theoephraim/node-google-spreadsheet)                                       |      1 |           0 |
+| [typedoc2md/typedoc-plugin-markdown](https://github.com/typedoc2md/typedoc-plugin-markdown)                                         |      0 |           1 |
+| [umami-software/shiso](https://github.com/umami-software/shiso)                                                                     |      1 |           0 |
+| [vercel/serve](https://github.com/vercel/serve)                                                                                     |      1 |           0 |
+| [vercel/vercel](https://github.com/vercel/vercel)                                                                                   |      1 |           0 |
+| [x86pup/conduwuit](https://github.com/x86pup/conduwuit)                                                                             |      1 |           0 |
+| [xabd/PrivacyScanner](https://github.com/xabd/PrivacyScanner)                                                                       |      1 |           0 |
+| [zapstore/zapstore](https://github.com/zapstore/zapstore)                                                                           |      1 |           0 |
+
+</details>
 <!-- contributions:end -->

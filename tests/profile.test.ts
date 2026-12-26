@@ -44,7 +44,9 @@ describe("Public Pages snapshot", () => {
         "utf8",
       ),
     );
-    expect(v.parse(ProfileSchema, fixture).repositories).toHaveLength(1);
+    const parsed = v.parse(ProfileSchema, fixture);
+    expect(parsed.repositories).toHaveLength(1);
+    expect(parsed.activity).toHaveLength(2);
   });
   it("exports only the validated public display data with language overrides", () => {
     expect(profile).toEqual({

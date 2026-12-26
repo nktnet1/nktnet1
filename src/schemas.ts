@@ -38,6 +38,7 @@ export const ConfigSchema = v.strictObject({
   documentationRepositories: v.optional(v.array(RepositoryNameSchema), []),
   deprioritizedRepositories: v.optional(v.array(RepositoryNameSchema), []),
   minimumMergedPRs: v.optional(PositiveCountSchema, 1),
+  trackActivity: v.optional(v.boolean(), false),
   sortBy: v.optional(
     v.picklist(["weighted", "stars", "contributions", "name"]),
     "weighted",
@@ -122,8 +123,44 @@ export const RepositorySchema = v.object({
 });
 export type Repository = v.InferOutput<typeof RepositorySchema>;
 
+export const ActivitySchema = v.array(
+  v.strictObject({
+    name: RepositoryNameSchema,
+    issues: v.array(PositiveCountSchema),
+    discussions: v.array(PositiveCountSchema),
+  }),
+);
+export type Activity = v.InferOutput<typeof ActivitySchema>;
+
+export const DiscussionSearchSchema = v.object({
+  errors: v.optional(v.array(v.unknown()), []),
+  data: v.optional(
+    v.nullable(
+      v.object({
+        search: v.object({
+          discussionCount: CountSchema,
+          pageInfo: v.object({
+            hasNextPage: v.boolean(),
+            endCursor: v.nullable(v.string()),
+          }),
+          nodes: v.array(
+            v.object({
+              number: PositiveCountSchema,
+              repository: v.object({
+                nameWithOwner: RepositoryNameSchema,
+                visibility: v.picklist(["PUBLIC", "PRIVATE", "INTERNAL"]),
+              }),
+            }),
+          ),
+        }),
+      }),
+    ),
+  ),
+});
+
 export const ProfileSchema = v.strictObject({
   username: LoginSchema,
+  activity: v.optional(ActivitySchema),
   repositories: v.array(
     v.strictObject({
       name: RepositoryNameSchema,

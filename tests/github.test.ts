@@ -346,3 +346,141 @@ describe("GitHub retries", () => {
     expect(wait).not.toHaveBeenCalled();
   });
 });
+
+const discussion = (
+  number: number,
+  nameWithOwner = "other/example",
+  visibility = "PUBLIC",
+) => ({ number, repository: { nameWithOwner, visibility } });
+const discussionPage = (
+  nodes: unknown[],
+  total = nodes.length,
+  hasNextPage = false,
+  endCursor: string | null = null,
+) =>
+  Response.json({
+    data: {
+      search: {
+        discussionCount: total,
+        nodes,
+        pageInfo: { hasNextPage, endCursor },
+      },
+    },
+  });
+
+describe("GitHub issue and discussion searches", () => {
+  it("requests issues of either state without counting PRs or invoking PR progress callbacks", async () => {
+    const fetcher = mockFetch()
+      .mockResolvedValueOnce(
+        page(
+          Array.from({ length: 100 }, (_, i) => item(i + 1)),
+          101,
+        ),
+      )
+      .mockResolvedValueOnce(page([item(101)], 101));
+    const progress = vi.fn();
+    expect(
+      await createClient(fetcher, "token", progress).searchIssues("example"),
+    ).toHaveLength(101);
+    expect(
+      new URL(String(fetcher.mock.calls[0][0])).searchParams.get("q"),
+    ).toBe("is:issue is:public author:example -user:example");
+    expect(progress).not.toHaveBeenCalled();
+  });
+  it("uses authenticated cursor pagination and discards non-public discussions", async () => {
+    const fetcher = mockFetch()
+      .mockResolvedValueOnce(
+        discussionPage(
+          [discussion(1), discussion(2, "other/private", "PRIVATE")],
+          3,
+          true,
+          "next",
+        ),
+      )
+      .mockResolvedValueOnce(discussionPage([discussion(3)], 3));
+    expect(
+      await createClient(fetcher, "token").searchDiscussions("example"),
+    ).toEqual([
+      { repository_url: "other/example", number: 1 },
+      { repository_url: "other/example", number: 3 },
+    ]);
+    const [url, options] = fetcher.mock.calls[0];
+    expect(url).toBe("https://api.github.com/graphql");
+    expect(options?.method).toBe("POST");
+    expect(new Headers(options?.headers).get("authorization")).toBe(
+      "Bearer token",
+    );
+    expect(new Headers(options?.headers).get("content-type")).toBe(
+      "application/json",
+    );
+    expect(JSON.parse(String(options?.body))).toMatchObject({
+      query: expect.stringContaining("type: DISCUSSION"),
+      variables: {
+        query: "is:public author:example -user:example",
+        after: null,
+      },
+    });
+    expect(
+      JSON.parse(String(fetcher.mock.calls[1][1]?.body)).variables.after,
+    ).toBe("next");
+  });
+  it("requires an authenticated token", async () => {
+    const fetcher = mockFetch();
+    await expect(
+      createClient(fetcher).searchDiscussions("example"),
+    ).rejects.toThrow(/requires GH_TOKEN/);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("supports an empty complete discussion search", async () => {
+    expect(
+      await createClient(
+        mockFetch().mockResolvedValueOnce(discussionPage([])),
+        "token",
+      ).searchDiscussions("example"),
+    ).toEqual([]);
+  });
+  it.each([
+    [
+      () => [Response.json({ errors: [{ message: "denied" }], data: null })],
+      /search failed/,
+    ],
+    [() => [Response.json({ data: null })], /search failed/],
+    [() => [discussionPage([], 1001)], /1,000-result limit/],
+    [() => [discussionPage([], 1)], /missing results/],
+    [
+      () => [discussionPage([discussion(1), discussion(1)], 2)],
+      /duplicate results/,
+    ],
+    [() => [discussionPage([discussion(1)], 2, true, null)], /invalid cursor/],
+    [
+      () => [discussionPage([discussion(1)], 1, true, "next")],
+      /invalid cursor/,
+    ],
+    [() => [discussionPage([], 2, true, "next")], /invalid cursor/],
+    [
+      () => [
+        discussionPage([discussion(1)], 3, true, "next"),
+        discussionPage([discussion(2)], 3, true, "next"),
+      ],
+      /invalid cursor/,
+    ],
+    [
+      () => [
+        discussionPage([discussion(1)], 2, true, "next"),
+        discussionPage([discussion(2)], 3),
+      ],
+      /changed during pagination/,
+    ],
+  ])(
+    "rejects incomplete or invalid GraphQL searches",
+    async (responses, error) => {
+      const fetcher = mockFetch();
+      for (const response of responses()) {
+        fetcher.mockResolvedValueOnce(response);
+      }
+      await expect(
+        createClient(fetcher, "token").searchDiscussions("example"),
+      ).rejects.toThrow(error);
+    },
+  );
+});

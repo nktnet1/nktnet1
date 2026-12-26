@@ -14,5 +14,17 @@
       "archived": false,
       "pushedAt": "2026-01-02T03:04:05Z"
     }
+  ],
+  "activity": [
+    {
+      "name": "owner/example",
+      "issues": [12, 3],
+      "discussions": [14]
+    },
+    {
+      "name": "owner/activity-only",
+      "issues": [],
+      "discussions": [7]
+    }
   ]
 }
