@@ -73,7 +73,7 @@ describe("configuration", () => {
       minimumStars: 0,
       includeRepositories: [],
       minimumMergedPRs: 1,
-      sortBy: "stars",
+      sortBy: "weighted",
       showDescriptions: false,
       showStars: true,
       maxPRLinks: 0,
@@ -86,6 +86,7 @@ describe("configuration", () => {
     { username: "ok", excludeOwners: ["x/y"] },
     { username: "ok", minimumMergedPRs: 0 },
     { username: "ok", maxPRLinks: -1 },
+    { username: "ok", previewLimit: 10 },
     { username: "ok", sortBy: "recent" },
   ])("rejects invalid configuration", async (value) => {
     const path = join(directory, "config.json");

@@ -14,7 +14,7 @@
     "arduoi/extensions"
   ],
   "minimumMergedPRs": 1,
-  "sortBy": "stars",
+  "sortBy": "weighted",
   "showDescriptions": false,
   "showStars": true,
   "maxPRLinks": 0

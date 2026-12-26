@@ -24,7 +24,10 @@ export const ConfigSchema = v.strictObject({
   minimumStars: v.optional(CountSchema, 0),
   includeRepositories: v.optional(v.array(RepositoryNameSchema), []),
   minimumMergedPRs: v.optional(PositiveCountSchema, 1),
-  sortBy: v.optional(v.picklist(["stars", "contributions", "name"]), "stars"),
+  sortBy: v.optional(
+    v.picklist(["weighted", "stars", "contributions", "name"]),
+    "weighted",
+  ),
   showDescriptions: v.optional(v.boolean(), false),
   showStars: v.optional(v.boolean(), true),
   maxPRLinks: v.optional(v.pipe(CountSchema, v.maxValue(100)), 0),

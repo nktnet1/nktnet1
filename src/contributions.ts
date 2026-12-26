@@ -7,6 +7,10 @@ export interface Contribution {
   numbers: number[];
 }
 
+const weightedScore = ({ repository, numbers }: Contribution) =>
+  Math.log10(repository.stargazers_count + 1) +
+  2 * Math.log10(numbers.length + 1);
+
 export const collect = async (
   config: Config,
   client: GitHubClient,
@@ -66,6 +70,8 @@ export const collect = async (
         { sensitivity: "base" },
       );
       switch (config.sortBy) {
+        case "weighted":
+          return weightedScore(b) - weightedScore(a) || alphabetical;
         case "stars":
           return (
             b.repository.stargazers_count - a.repository.stargazers_count ||
@@ -120,7 +126,9 @@ export const render = (config: Config, items: Contribution[]): string => {
       `[${formatCount.format(numbers.length)}](${url}/pulls?${query})`,
     ];
     if (config.showStars) {
-      cells.push(formatCount.format(repository.stargazers_count));
+      cells.push(
+        `[![Stars for ${plain(repository.full_name)}](https://img.shields.io/github/stars/${repository.full_name}?style=flat-square&label=%E2%98%85&color=57606a)](${url}/stargazers)`,
+      );
     }
     if (config.showDescriptions) {
       cells.push(plain(repository.description ?? ""));
@@ -135,5 +143,11 @@ export const render = (config: Config, items: Contribution[]): string => {
     }
     return row(cells);
   });
-  return [row(headings), row(alignment), ...rows].join("\n");
+  const table = [row(headings), row(alignment), ...rows].join("\n");
+  const totalPRs = items.reduce(
+    (total, item) => total + item.numbers.length,
+    0,
+  );
+  const summary = `**${formatCount.format(items.length)} ${items.length === 1 ? "repository" : "repositories"}** &middot; **${formatCount.format(totalPRs)} merged ${totalPRs === 1 ? "PR" : "PRs"}**`;
+  return [summary, table].join("\n\n");
 };

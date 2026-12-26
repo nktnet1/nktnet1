@@ -72,7 +72,10 @@ const exclusions = {
 describe("collect", () => {
   it("excludes owned, private, internal and explicitly excluded repositories; merges aliases and sorts by stars", async () => {
     const client = fixture();
-    const items = await collect(config(exclusions), client);
+    const items = await collect(
+      config({ ...exclusions, sortBy: "stars" }),
+      client,
+    );
     expect(items.map(({ repository }) => repository.full_name)).toEqual([
       "other/Beta",
       "other/Gamma",
@@ -83,6 +86,42 @@ describe("collect", () => {
     expect(client.repository).not.toHaveBeenCalledWith("other/skip");
     expect(client.repository).not.toHaveBeenCalledWith("skiporg/repo");
     expect(client.repository).not.toHaveBeenCalledWith("nktnet1/owned");
+  });
+
+  it("defaults to weighted sorting, balancing stars and merged PRs with alphabetical tie-breaks", async () => {
+    const items = await collect(config(exclusions), fixture());
+    expect(items.map((item) => item.repository.full_name)).toEqual([
+      "other/Beta",
+      "other/Gamma",
+      "other/Alpha",
+      "other/delta",
+    ]);
+    // The smaller repository wins when repeated contributions outweigh popularity.
+    const client: GitHubClient = {
+      search: vi
+        .fn()
+        .mockResolvedValue([
+          pr("other/popular", 1),
+          ...Array.from({ length: 20 }, (_, i) => pr("other/active", i + 1)),
+          pr("other/zero", 1),
+        ]),
+      repository: vi.fn(async (name: string) =>
+        repository(
+          name,
+          {
+            "other/popular": 10000,
+            "other/active": 100,
+            "other/zero": 0,
+          }[name],
+        ),
+      ),
+    };
+    const weighted = await collect(config({ sortBy: "weighted" }), client);
+    expect(weighted.map((item) => item.repository.full_name)).toEqual([
+      "other/active",
+      "other/popular",
+      "other/zero",
+    ]);
   });
 
   it("sorts by contribution count or name, breaking ties alphabetically", async () => {
@@ -112,6 +151,7 @@ describe("collect", () => {
     const items = await collect(
       config({
         ...exclusions,
+        sortBy: "stars",
         minimumStars: 50,
         includeRepositories: ["OTHER/ALPHA"],
       }),
@@ -196,10 +236,12 @@ describe("render", () => {
     ]);
     expect(result).toBe(
       [
+        "**2 repositories** &middot; **3 merged PRs**",
+        "",
         "| Repository | Merged PRs | Stars |",
         "| :--- | ---: | ---: |",
-        "| [other/a&#95;b](https://github.com/other/a_b) | [2](https://github.com/other/a_b/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | 1,234 |",
-        "| [other/repo](https://github.com/other/repo) | [1](https://github.com/other/repo/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | 0 |",
+        "| [other/a&#95;b](https://github.com/other/a_b) | [2](https://github.com/other/a_b/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | [![Stars for other/a&#95;b](https://img.shields.io/github/stars/other/a_b?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/other/a_b/stargazers) |",
+        "| [other/repo](https://github.com/other/repo) | [1](https://github.com/other/repo/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | [![Stars for other/repo](https://img.shields.io/github/stars/other/repo?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/other/repo/stargazers) |",
       ].join("\n"),
     );
   });
@@ -215,7 +257,7 @@ describe("render", () => {
       },
       { repository: repository("other/no-desc"), numbers: [1] },
     ]);
-    expect(result.split("\n")[0]).toBe(
+    expect(result.split("\n")[2]).toBe(
       "| Repository | Merged PRs | Stars | Description | Pull requests |",
     );
     expect(result).toContain("Useful &#124; &#91;link&#93;");
@@ -223,8 +265,33 @@ describe("render", () => {
     expect(result).not.toContain("/pull/2");
     expect(result).not.toContain("<!-- contributions:end -->");
     expect(result).not.toContain("[link]");
-    expect(result.split("\n")).toHaveLength(4);
-    expect(result).toContain("| 0 |  | [#1]");
+    expect(result.split("\n")).toHaveLength(6);
+    expect(result).toContain(
+      "(https://github.com/other/no-desc/stargazers) |  | [#1]",
+    );
+  });
+
+  it("does not change Markdown when only a repository's star count changes", () => {
+    const item = { repository: repository("other/repo", 100), numbers: [1] };
+    const updated = { ...item, repository: repository("other/repo", 200) };
+    expect(render(config(), [item])).toBe(render(config(), [updated]));
+  });
+
+  it("renders all repositories in one table without a collapsed section", () => {
+    const items = Array.from({ length: 33 }, (_, i) => ({
+      repository: repository(`other/repo-${i + 1}`, i),
+      numbers: [1],
+    }));
+    const result = render(config({ showStars: false }), items);
+    expect(result.split("\n")).toHaveLength(37);
+    expect(result).toContain("**33 repositories** &middot; **33 merged PRs**");
+    expect(result.match(/\| Repository \| Merged PRs \|/g)).toHaveLength(1);
+    for (const { repository } of items) {
+      expect(result).toContain(
+        `[${repository.full_name}](https://github.com/${repository.full_name})`,
+      );
+    }
+    expect(result).not.toContain("<details>");
   });
 
   it("supports hiding stars and renders an empty result", () => {
@@ -233,6 +300,8 @@ describe("render", () => {
     ]);
     expect(result).toBe(
       [
+        "**1 repository** &middot; **1 merged PR**",
+        "",
         "| Repository | Merged PRs |",
         "| :--- | ---: |",
         "| [other/repo](https://github.com/other/repo) | [1](https://github.com/other/repo/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) |",

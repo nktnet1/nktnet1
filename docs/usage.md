@@ -73,7 +73,7 @@ defaults shown below. The names in the lists are examples. The checked-in
   "minimumStars": 0,
   "includeRepositories": ["example-org/docs"],
   "minimumMergedPRs": 1,
-  "sortBy": "stars",
+  "sortBy": "weighted",
   "showDescriptions": false,
   "showStars": true,
   "maxPRLinks": 0
@@ -88,9 +88,9 @@ defaults shown below. The names in the lists are examples. The checked-in
 | `minimumStars`        | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                        |
 | `includeRepositories` | Case-insensitive exact `owner/repo` names exempt from the star threshold only, such as official companion repositories.               |
 | `minimumMergedPRs`    | Positive integer; repositories below this count are omitted.                                                                          |
-| `sortBy`              | `stars`, `contributions`, or `name`. The first two sort descending, with alphabetical tie-breaks.                                     |
+| `sortBy`              | `weighted` (default), `stars`, `contributions`, or `name`. Numeric sorts are descending, with alphabetical tie-breaks.                |
 | `showDescriptions`    | Include an optional description column (default `false`).                                                                             |
-| `showStars`           | Include a star count column (default `true`).                                                                                         |
+| `showStars`           | Include live Shields.io star badges (default `true`).                                                                                 |
 | `maxPRLinks`          | Integer from 0 to 100, default `0`. Positive values add a column of individual PR links, highest numbers first.                       |
 
 The profile configuration uses a 100-star minimum, with exceptions for
@@ -105,14 +105,30 @@ not attempt to infer ownership of projects mentioned within PRs. Small test and
 bug-report repositories are left to the star threshold rather than listed
 individually.
 
-By default, only the repository link, linked merged PR count and star count are
-shown. The linked PR count opens the full merged-PR search. The public profile
-contains no visible generator setup text.
+The profile shows a total repository and merged PR count, followed by a compact
+Markdown table with repository links, linked merged PR counts and dynamic star
+badges. All matching repositories appear in one table, with no collapsed rows.
+The default `weighted` ordering balances repository popularity with contribution
+frequency using `log10(stars + 1) + 2 * log10(mergedPRs + 1)`. The logarithms
+reduce the influence of outliers, and merged PRs receive twice the weight of
+stars in log space. This is a ranking heuristic, not a measure of contribution
+quality. The score is not displayed. Use `stars`, `contributions` or `name` for
+alternative orderings. Remove `previewLimit` from any older custom config.
+
+[Shields.io star badges](https://shields.io/badges/git-hub-repo-stars) update
+independently of README commits and link to the repository's stargazers. Badge
+values can lag due to Shields.io and GitHub image caching. They do not require
+any additional tokens or npm dependencies. If the badge service is unavailable,
+repository and PR links remain usable. Star counts from the GitHub API are still
+used during generation for ordering and filtering. The scheduled workflow still
+updates those, the list of repositories and the merged PR counts.
 
 ```markdown
-| Repository                                        |                                                                         Merged PRs | Stars |
-| :------------------------------------------------ | ---------------------------------------------------------------------------------: | ----: |
-| [owner/project](https://github.com/owner/project) | [2](https://github.com/owner/project/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | 1,234 |
+**1 repository** &middot; **2 merged PRs**
+
+| Repository                                        |                                                                         Merged PRs |                                                                                                                                                                       Stars |
+| :------------------------------------------------ | ---------------------------------------------------------------------------------: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| [owner/project](https://github.com/owner/project) | [2](https://github.com/owner/project/pulls?q=is%3Apr+is%3Amerged+author%3Anktnet1) | [![Stars for owner/project](https://img.shields.io/github/stars/owner/project?style=flat-square&label=%E2%98%85&color=57606a)](https://github.com/owner/project/stargazers) |
 ```
 
 The CLI accepts alternative file paths:
