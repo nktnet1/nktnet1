@@ -31,6 +31,7 @@ export const ConfigSchema = v.strictObject({
   ),
   showDescriptions: v.optional(v.boolean(), false),
   showStars: v.optional(v.boolean(), true),
+  showLanguage: v.optional(v.boolean(), false),
   maxPRLinks: v.optional(v.pipe(CountSchema, v.maxValue(100)), 0),
 });
 export type Config = v.InferOutput<typeof ConfigSchema>;
@@ -70,5 +71,6 @@ export const RepositorySchema = v.object({
   visibility: v.picklist(["public", "private", "internal"]),
   description: v.nullable(v.string()),
   stargazers_count: CountSchema,
+  language: v.nullable(v.string()),
 });
 export type Repository = v.InferOutput<typeof RepositorySchema>;

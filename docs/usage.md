@@ -60,8 +60,15 @@ APIs and `util.styleText`, with Commander and Valibot.
 
    Progress is written to stderr as search pages and repository metadata are
    fetched, with elapsed times for individual search pages and repository requests.
-   The log also reports the number of matching repositories and merged PRs, and
-   the total generation time, including formatting and writing when enabled.
+   Each completed metadata request reports stars, merged PR count, weighted score,
+   primary language,
+   inclusion or exclusion with its reason, and low-priority status when relevant.
+   Repositories excluded by name or owner before fetching are marked as skipped
+   without an API request. For renamed repositories, counts and decisions reflect
+   the canonical group collected so far and are recalculated after all aliases
+   have been fetched. The log also reports the number of matching repositories
+   and merged PRs, and the total generation time, including formatting and
+   writing when enabled.
    Preview Markdown is written to stdout, so it can be redirected
    without including progress messages. With `--write`, the installed Biome
    formatter processes the generated README before it is written atomically.
@@ -87,6 +94,7 @@ defaults shown below. The names in the lists are examples. The checked-in
   "sortBy": "weighted",
   "showDescriptions": false,
   "showStars": true,
+  "showLanguage": false,
   "maxPRLinks": 0
 }
 ```
@@ -103,6 +111,7 @@ defaults shown below. The names in the lists are examples. The checked-in
 | `sortBy`                    | `weighted` (default), `stars`, `contributions`, or `name`. Numeric sorts are descending, with alphabetical tie-breaks.                |
 | `showDescriptions`          | Include an optional description column (default `false`).                                                                             |
 | `showStars`                 | Include live Shields.io star badges (default `true`).                                                                                 |
+| `showLanguage`              | Include live Shields.io primary-language badges (default `false`, enabled in the profile configuration).                              |
 | `maxPRLinks`                | Integer from 0 to 100, default `0`. Positive values add a column of individual PR links, highest numbers first.                       |
 
 The profile configuration uses a 100-star minimum, with exceptions for
@@ -121,13 +130,14 @@ star threshold rather than listed individually.
 
 The profile shows a total repository and merged PR count, followed by a compact
 Markdown table with repository links, linked merged PR counts and dynamic star
-badges. All matching repositories appear in one table, with no collapsed rows.
+badges and primary-language badges (when enabled). All matching repositories appear in one table, with no collapsed rows.
 The default `weighted` ordering balances repository popularity with contribution
 frequency using `log10(stars + 1) + 2 * log10(mergedPRs + 1)`. The logarithms
 reduce the influence of outliers, and merged PRs receive twice the weight of
 stars in log space. This is a ranking heuristic, not a measure of contribution
-quality. The score is not displayed. Use `stars`, `contributions` or `name` for
-alternative orderings. Deprioritized repositories form a separate final tier,
+quality. The score is shown in the CLI log, not the profile. Use `stars`,
+`contributions` or `name` for alternative orderings. Deprioritized repositories
+form a separate final tier,
 ordered by the selected sorting method within that tier. Remove `previewLimit` from any older custom config.
 
 [Shields.io star badges](https://shields.io/badges/git-hub-repo-stars) update
@@ -137,6 +147,12 @@ any additional tokens or npm dependencies. If the badge service is unavailable,
 repository and PR links remain usable. Star counts from the GitHub API are still
 used during generation for ordering and filtering. The scheduled workflow still
 updates those, the list of repositories and the merged PR counts.
+[Shields.io top language badges](https://shields.io/badges/git-hub-top-language)
+use the same compact style. A repository with no detected primary language has
+an empty cell. The language field comes from the metadata already fetched by
+the CLI, so this adds no API requests during generation. The badge describes the
+repository, not necessarily the language of the contributed PRs. Like stars,
+language badges are subject to image caching.
 
 ```markdown
 **1 repository** &middot; **2 merged PRs**

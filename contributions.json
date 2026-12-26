@@ -21,5 +21,6 @@
   "sortBy": "weighted",
   "showDescriptions": false,
   "showStars": true,
+  "showLanguage": true,
   "maxPRLinks": 0
 }

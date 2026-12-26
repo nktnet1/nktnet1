@@ -95,6 +95,7 @@ describe("configuration", () => {
       sortBy: "weighted",
       showDescriptions: false,
       showStars: true,
+      showLanguage: false,
       maxPRLinks: 0,
     });
   });
@@ -108,6 +109,7 @@ describe("configuration", () => {
     { username: "ok", maxPRLinks: -1 },
     { username: "ok", previewLimit: 10 },
     { username: "ok", sortBy: "recent" },
+    { username: "ok", showLanguage: "true" },
   ])("rejects invalid configuration", async (value) => {
     const path = join(directory, "config.json");
     await writeFile(path, JSON.stringify(value));

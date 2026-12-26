@@ -18,6 +18,7 @@ export interface Output {
 }
 
 const duration = (elapsedMs: number) => `${(elapsedMs / 1000).toFixed(2)}s`;
+const count = new Intl.NumberFormat("en-US");
 
 export const run = async (
   argv: string[],
@@ -93,15 +94,53 @@ export const run = async (
               );
             },
           ),
-          (current, total, name, elapsedMs) => {
-            if (elapsedMs !== undefined) {
-              io.err(` ${timing(elapsedMs)}\n`);
-              return;
+          (progress) => {
+            switch (progress.kind) {
+              case "skipped":
+                step(
+                  "[skip]",
+                  `${progress.name} | PRs: ${count.format(progress.mergedPRs)} | ${styleText("yellow", "Excluded")} (${progress.reason}, metadata skipped)\n`,
+                );
+                break;
+              case "started":
+                if (progress.current === 1) {
+                  stage(
+                    "Fetching",
+                    `metadata for ${progress.total} repositories`,
+                  );
+                }
+                step(`[${progress.current}/${progress.total}]`, progress.name);
+                break;
+              case "failed":
+                io.err(
+                  ` ${timing(progress.elapsedMs)} | ${styleText("red", "Failed")}\n`,
+                );
+                break;
+              case "completed": {
+                const { decision, deprioritized } = progress;
+                const status = decision.included
+                  ? styleText("green", "Included")
+                  : styleText("yellow", "Excluded");
+                const priority =
+                  decision.included && deprioritized
+                    ? ` | ${styleText("yellow", "Low priority")}`
+                    : "";
+                const alias =
+                  progress.canonicalName !== progress.name
+                    ? ` -> ${progress.canonicalName}`
+                    : "";
+                const language =
+                  progress.language === null
+                    ? "none"
+                    : stripVTControlCharacters(progress.language)
+                        .replace(/\s+/g, " ")
+                        .trim();
+                io.err(
+                  `${alias} ${timing(progress.elapsedMs)} | stars: ${count.format(progress.stars)} | PRs: ${count.format(progress.mergedPRs)} | score: ${progress.score.toFixed(2)} | lang: ${language} | ${status} (${decision.reason})${priority}\n`,
+                );
+                break;
+              }
             }
-            if (current === 1) {
-              stage("Fetching", `metadata for ${total} repositories`);
-            }
-            step(`[${current}/${total}]`, name);
           },
         );
         const totalPRs = items.reduce(

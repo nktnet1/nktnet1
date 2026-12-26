@@ -53,6 +53,7 @@ const metadata = () =>
     visibility: "public",
     description: "Example",
     stargazers_count: 10,
+    language: "TypeScript",
   });
 const fetchFixture = () =>
   vi
@@ -121,6 +122,22 @@ describe("CLI", () => {
     expect(logs(io)).toContain("already up to date");
     expect(logs(io)).toMatch(/Total time: \d+\.\d{2}s\n/);
   });
+  it("writes the primary-language badge when enabled, preserving it through formatting", async () => {
+    await writeFile(
+      configPath,
+      JSON.stringify({ username: "nktnet1", showLanguage: true }),
+    );
+    const io = output();
+    const fetcher = fetchFixture();
+    expect(await run(args("generate", "--write"), {}, fetcher, io)).toBe(0);
+    const result = await readFile(readmePath, "utf8");
+    expect(result).toContain("Language");
+    expect(result).toContain(
+      "https://img.shields.io/github/languages/top/other/example?style=flat-square&label=",
+    );
+    expect(logs(io)).toContain("lang: TypeScript");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
   it("logs search and repository progress before the next request and keeps stdout clean", async () => {
     const io = output();
     const fetcher = vi
@@ -164,7 +181,7 @@ describe("CLI", () => {
       })
       .mockImplementationOnce(async () => {
         expect(logs(io)).toMatch(
-          / {2}\[1\/2\] other\/example \(\d+\.\d{2}s\)\n/,
+          / {2}\[1\/2\] other\/example \(\d+\.\d{2}s\) \| stars: 10 \| PRs: 100 \| score: 5\.05 \| lang: TypeScript \| Included \(meets thresholds\)\n/,
         );
         expect(logs(io)).toContain("  [2/2] other/second");
         return Response.json({
@@ -173,7 +190,9 @@ describe("CLI", () => {
         });
       });
     expect(await run(args("generate"), {}, fetcher, io)).toBe(0);
-    expect(logs(io)).toMatch(/ {2}\[2\/2\] other\/second \(\d+\.\d{2}s\)\n/);
+    expect(logs(io)).toMatch(
+      / {2}\[2\/2\] other\/second \(\d+\.\d{2}s\) \| stars: 10 \| PRs: 1 \| score: 1\.64 \| lang: TypeScript \| Included \(meets thresholds\)\n/,
+    );
     expect(logs(io)).toContain(
       "Rendering 2 matching repositories, 101 merged PRs",
     );
@@ -182,6 +201,88 @@ describe("CLI", () => {
     expect(io.out).toHaveBeenCalledTimes(1);
     expect(io.out.mock.calls[0][0]).toMatch(/^\*\*2 repositories\*\*/);
     expect(logs(io)).not.toContain("Formatting");
+    expect(await readFile(readmePath, "utf8")).toBe(original);
+  });
+  it("reports filtering reasons, skipped metadata, renamed repositories and ranking priority", async () => {
+    const io = output();
+    await writeFile(
+      configPath,
+      JSON.stringify({
+        username: "nktnet1",
+        minimumStars: 100,
+        minimumMergedPRs: 2,
+        includeRepositories: ["other/curated"],
+        deprioritizedRepositories: ["other/curated", "other/small"],
+        excludeRepositories: ["other/skip"],
+        excludeOwners: ["skiporg"],
+      }),
+    );
+    const names = [
+      "other/skip",
+      "skiporg/repo",
+      "nktnet1/owned",
+      "other/few",
+      "other/small",
+      "other/alias",
+      "other/curated",
+      "other/private",
+    ];
+    const items = names.flatMap((name) =>
+      Array.from({ length: name === "other/few" ? 1 : 2 }, (_, index) => ({
+        repository_url: `https://api.github.com/repos/${name}`,
+        number: index + 1,
+      })),
+    );
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      Response.json({
+        total_count: items.length,
+        incomplete_results: false,
+        items,
+      }),
+    );
+    const repo = (
+      full_name: string,
+      stargazers_count: number,
+      isPrivate = false,
+    ) =>
+      Response.json({
+        full_name,
+        stargazers_count,
+        language: null,
+        description: null,
+        private: isPrivate,
+        visibility: isPrivate ? "private" : "public",
+      });
+    fetcher
+      .mockResolvedValueOnce(repo("other/few", 500))
+      .mockResolvedValueOnce(repo("other/small", 5))
+      .mockResolvedValueOnce(repo("other/curated", 10))
+      .mockResolvedValueOnce(repo("other/curated", 10))
+      .mockResolvedValueOnce(repo("other/private", 5, true));
+    expect(await run(args("generate"), {}, fetcher, io)).toBe(0);
+    expect(fetcher).toHaveBeenCalledTimes(6);
+    const log = logs(io);
+    expect(log).toContain(
+      "[skip] other/skip | PRs: 2 | Excluded (excluded repository, metadata skipped)",
+    );
+    expect(log).toContain(
+      "[skip] skiporg/repo | PRs: 2 | Excluded (excluded owner, metadata skipped)",
+    );
+    expect(log).toContain(
+      "[skip] nktnet1/owned | PRs: 2 | Excluded (own repository, metadata skipped)",
+    );
+    expect(log).toMatch(
+      /other\/few \(\d+\.\d{2}s\) \| stars: 500 \| PRs: 1 \| score: 3\.30 \| lang: none \| Excluded \(below 2 merged PR minimum\)/,
+    );
+    expect(log).toMatch(
+      /other\/small \(\d+\.\d{2}s\) \| stars: 5 \| PRs: 2 \| score: 1\.73 \| lang: none \| Excluded \(below 100 star minimum\)\n/,
+    );
+    expect(log).toMatch(
+      /other\/alias -> other\/curated \(\d+\.\d{2}s\) \| stars: 10 \| PRs: 2 \| score: 2\.00 \| lang: none \| Included \(star exception\) \| Low priority/,
+    );
+    expect(log).toMatch(/other\/private .* \| Excluded \(not public\)/);
+    expect(log).toContain("Rendering 1 matching repositories, 2 merged PRs");
+    expect(io.out.mock.calls.flat().join("")).toContain("**1 repository**");
     expect(await readFile(readmePath, "utf8")).toBe(original);
   });
   it("does not write if the formatter fails", async () => {
@@ -216,7 +317,9 @@ describe("CLI", () => {
       .mockResolvedValueOnce(response())
       .mockResolvedValueOnce(new Response("rate limited", { status: 429 }));
     expect(await run(args("generate", "--write"), {}, fetcher, io)).toBe(1);
-    expect(logs(io)).toMatch(/ {2}\[1\/1\] other\/example \(\d+\.\d{2}s\)\n/);
+    expect(logs(io)).toMatch(
+      / {2}\[1\/1\] other\/example \(\d+\.\d{2}s\) \| Failed\n/,
+    );
     expect(logs(io)).toMatch(/Total time: \d+\.\d{2}s\n/);
     expect(logs(io)).toContain("HTTP 429");
     expect(logs(io)).not.toContain("Rendering");

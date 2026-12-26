@@ -11,20 +11,36 @@ const weightedScore = ({ repository, numbers }: Contribution) =>
   Math.log10(repository.stargazers_count + 1) +
   2 * Math.log10(numbers.length + 1);
 
+type Decision =
+  | { included: true; reason: "meets thresholds" | "star exception" }
+  | { included: false; reason: string };
+
+type RequestProgress = { current: number; total: number; name: string };
+
+export type RepositoryProgress =
+  | { kind: "skipped"; name: string; mergedPRs: number; reason: string }
+  | (RequestProgress & { kind: "started" })
+  | (RequestProgress & { kind: "failed"; elapsedMs: number })
+  | (RequestProgress & {
+      kind: "completed";
+      elapsedMs: number;
+      canonicalName: string;
+      stars: number;
+      language: string | null;
+      mergedPRs: number;
+      score: number;
+      decision: Decision;
+      deprioritized: boolean;
+    });
+
 export const collect = async (
   config: Config,
   client: GitHubClient,
-  onRepository?: (
-    current: number,
-    total: number,
-    name: string,
-    elapsedMs?: number,
-  ) => void,
+  onRepository?: (progress: RepositoryProgress) => void,
 ): Promise<Contribution[]> => {
+  const owner = config.username.toLowerCase();
   const owners = new Set(
-    [config.username, ...config.excludeOwners].map((owner) =>
-      owner.toLowerCase(),
-    ),
+    config.excludeOwners.map((name) => name.toLowerCase()),
   );
   const excluded = new Set(
     config.excludeRepositories.map((name) => name.toLowerCase()),
@@ -35,53 +51,110 @@ export const collect = async (
   const deprioritized = new Set(
     config.deprioritizedRepositories.map((name) => name.toLowerCase()),
   );
-  const allowed = (name: string) =>
-    !owners.has(name.toLowerCase().split("/")[0]) &&
-    !excluded.has(name.toLowerCase());
+  const exclusionReason = (name: string) => {
+    const key = name.toLowerCase();
+    const repositoryOwner = key.split("/")[0];
+    if (repositoryOwner === owner) {
+      return "own repository";
+    }
+    if (owners.has(repositoryOwner)) {
+      return "excluded owner";
+    }
+    if (excluded.has(key)) {
+      return "excluded repository";
+    }
+    return undefined;
+  };
+  const thresholdDecision = (item: Contribution): Decision => {
+    if (item.numbers.length < config.minimumMergedPRs) {
+      return {
+        included: false,
+        reason: `below ${config.minimumMergedPRs} merged PR minimum`,
+      };
+    }
+    if (item.repository.stargazers_count >= config.minimumStars) {
+      return { included: true, reason: "meets thresholds" };
+    }
+    if (included.has(item.repository.full_name.toLowerCase())) {
+      return { included: true, reason: "star exception" };
+    }
+    return {
+      included: false,
+      reason: `below ${config.minimumStars} star minimum`,
+    };
+  };
   const groups = new Map<string, { name: string; numbers: number[] }>();
   for (const pr of await client.search(config.username)) {
     const name = pr.repository_url;
-    if (!allowed(name)) {
-      continue;
-    }
     const key = name.toLowerCase();
     const group = groups.get(key) ?? { name, numbers: [] };
     group.numbers.push(pr.number);
     groups.set(key, group);
   }
   const canonical = new Map<string, Contribution>();
-  const candidates = [...groups.values()];
-  for (const [index, group] of candidates.entries()) {
-    onRepository?.(index + 1, candidates.length, group.name);
-    const started = performance.now();
-    const repository = await client.repository(group.name).finally(() => {
-      onRepository?.(
-        index + 1,
-        candidates.length,
-        group.name,
-        performance.now() - started,
-      );
-    });
-    if (
-      repository.private ||
-      repository.visibility !== "public" ||
-      !allowed(repository.full_name)
-    ) {
-      continue;
+  const candidates = [...groups.values()].filter((group) => {
+    const reason = exclusionReason(group.name);
+    if (reason === undefined) {
+      return true;
     }
+    onRepository?.({
+      kind: "skipped",
+      name: group.name,
+      mergedPRs: group.numbers.length,
+      reason,
+    });
+    return false;
+  });
+  for (const [index, group] of candidates.entries()) {
+    const progress = {
+      current: index + 1,
+      total: candidates.length,
+      name: group.name,
+    };
+    onRepository?.({ kind: "started", ...progress });
+    const started = performance.now();
+    const repository = await client
+      .repository(group.name)
+      .catch((error: unknown) => {
+        onRepository?.({
+          kind: "failed",
+          ...progress,
+          elapsedMs: performance.now() - started,
+        });
+        throw error;
+      });
+    const elapsedMs = performance.now() - started;
     const key = repository.full_name.toLowerCase();
     const numbers = [
       ...new Set([...(canonical.get(key)?.numbers ?? []), ...group.numbers]),
     ].sort((a, b) => b - a);
-    canonical.set(key, { repository, numbers });
+    const item = { repository, numbers };
+    const reason =
+      repository.private || repository.visibility !== "public"
+        ? "not public"
+        : exclusionReason(repository.full_name);
+    if (reason === undefined) {
+      canonical.set(key, item);
+    }
+    onRepository?.({
+      kind: "completed",
+      ...progress,
+      elapsedMs,
+      canonicalName: repository.full_name,
+      stars: repository.stargazers_count,
+      language: repository.language,
+      mergedPRs: numbers.length,
+      score: weightedScore(item),
+      decision:
+        reason === undefined
+          ? thresholdDecision(item)
+          : { included: false, reason },
+      deprioritized: deprioritized.has(key),
+    });
   }
+  // Renamed repositories can share PRs, so evaluate thresholds on the final groups.
   return [...canonical.values()]
-    .filter(
-      (item) =>
-        item.numbers.length >= config.minimumMergedPRs &&
-        (item.repository.stargazers_count >= config.minimumStars ||
-          included.has(item.repository.full_name.toLowerCase())),
-    )
+    .filter((item) => thresholdDecision(item).included)
     .sort((a, b) => {
       const priority =
         Number(deprioritized.has(a.repository.full_name.toLowerCase())) -
@@ -132,6 +205,10 @@ export const render = (config: Config, items: Contribution[]): string => {
     headings.push("Stars");
     alignment.push("---:");
   }
+  if (config.showLanguage) {
+    headings.push("Language");
+    alignment.push(":---");
+  }
   if (config.showDescriptions) {
     headings.push("Description");
     alignment.push(":---");
@@ -153,6 +230,13 @@ export const render = (config: Config, items: Contribution[]): string => {
     if (config.showStars) {
       cells.push(
         `[![Stars for ${plain(repository.full_name)}](https://img.shields.io/github/stars/${repository.full_name}?style=flat-square&label=%E2%98%85&color=57606a)](${url}/stargazers)`,
+      );
+    }
+    if (config.showLanguage) {
+      cells.push(
+        repository.language === null
+          ? ""
+          : `![Primary language for ${plain(repository.full_name)}](https://img.shields.io/github/languages/top/${repository.full_name}?style=flat-square&label=)`,
       );
     }
     if (config.showDescriptions) {

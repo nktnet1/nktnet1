@@ -102,6 +102,7 @@ describe("GitHub REST client", () => {
       visibility: "public",
       description: null,
       stargazers_count: 123,
+      language: "TypeScript",
     };
     const fetcher = mockFetch().mockResolvedValueOnce(
       Response.json({ ...metadata, extra: true }),

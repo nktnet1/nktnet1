@@ -16,6 +16,7 @@ const repository = (
   visibility: "public",
   description: null,
   stargazers_count: stars,
+  language: null,
   ...overrides,
 });
 const pr = (name: string, number: number) => ({ repository_url: name, number });
@@ -311,6 +312,38 @@ describe("render", () => {
     expect(result).toContain(
       "(https://github.com/other/no-desc/stargazers) |  | [#1]",
     );
+  });
+
+  it("renders optional live primary-language badges without a badge for missing languages", () => {
+    const items = [
+      {
+        repository: repository("other/a_b", 100, { language: "C++" }),
+        numbers: [1],
+      },
+      { repository: repository("other/no-code"), numbers: [2] },
+    ];
+    const result = render(
+      config({ showLanguage: true, showStars: false }),
+      items,
+    );
+    expect(result).toContain("| Repository | Merged PRs | Language |");
+    expect(result).toContain(
+      "![Primary language for other/a&#95;b](https://img.shields.io/github/languages/top/other/a_b?style=flat-square&label=)",
+    );
+    expect(result).not.toContain("/languages/top/other/no-code");
+    expect(result).toContain("author%3Anktnet1) |  |");
+    expect(render(config({ showLanguage: false }), items)).not.toContain(
+      "/languages/top/",
+    );
+    expect(
+      render(config({ showLanguage: true, showStars: false }), [
+        {
+          ...items[0],
+          repository: { ...items[0].repository, language: "Rust" },
+        },
+        items[1],
+      ]),
+    ).toBe(result);
   });
 
   it("does not change Markdown when only a repository's star count changes", () => {
