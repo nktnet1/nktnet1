@@ -38,19 +38,24 @@ import {
   MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "./components/ui/controls.tsx";
 import { languageStyle } from "./languages.ts";
 import {
-  contributionTypesFromQuery,
-  contributionTypesToQuery,
+  contributionTypeFromQuery,
+  contributionTypeToQuery,
   selectedLanguagesFromQuery,
   sortingFromQuery,
   sortingToQuery,
 } from "./query.ts";
 import {
+  activityUrl,
   type ContributionType,
   contributionTypes,
-  filterContributionTypes,
+  filterContributionType,
   type RepositoryRow,
   repositoryRows,
 } from "./repository-view.ts";
@@ -84,7 +89,7 @@ const themeLabels: Record<Theme, string> = {
   dark: "Dark",
 };
 const descriptionId = (name: string) => `description-${name}`;
-const columnsFor = (username: string, hasActivity: boolean) =>
+const columnsFor = (username: string, type: ContributionType) =>
   helper.columns([
     helper.accessor("name", {
       header: "Repository",
@@ -101,53 +106,34 @@ const columnsFor = (username: string, hasActivity: boolean) =>
         </a>
       ),
     }),
-    helper.accessor("mergedPRs", {
-      header: "Pull Requests",
-      cell: ({ getValue, row }) =>
-        getValue() === 0 ? (
-          <span
-            className="text-muted"
-            title="No qualifying merged pull requests in the snapshot"
-          >
-            0
-          </span>
-        ) : (
-          <a
-            className={link}
-            href={`https://github.com/${row.original.name}/pulls?${new URLSearchParams({ q: `is:pr is:merged author:${username}` })}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {count.format(getValue())}
-          </a>
-        ),
-    }),
-    ...(hasActivity
-      ? [
-          helper.accessor((repo) => repo.issues.length, {
-            id: "issues",
-            header: "Issues",
-            cell: ({ row }) => (
-              <ActivityLinks
-                name={row.original.name}
-                kind="issues"
-                numbers={row.original.issues}
-              />
-            ),
-          }),
-          helper.accessor((repo) => repo.discussions.length, {
-            id: "discussions",
-            header: "Discussions",
-            cell: ({ row }) => (
-              <ActivityLinks
-                name={row.original.name}
-                kind="discussions"
-                numbers={row.original.discussions}
-              />
-            ),
-          }),
-        ]
-      : []),
+    type === "prs"
+      ? helper.accessor("mergedPRs", {
+          header: "Pull Requests",
+          cell: ({ getValue, row }) => (
+            <a
+              className={link}
+              href={`https://github.com/${row.original.name}/pulls?${new URLSearchParams({ q: `is:pr is:merged author:${username}` })}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {count.format(getValue())}
+            </a>
+          ),
+        })
+      : helper.accessor((repo) => repo[type].length, {
+          id: type,
+          header: typeLabels[type],
+          cell: ({ getValue, row }) => (
+            <a
+              className={link}
+              href={activityUrl(row.original.name, username, type)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {count.format(getValue())}
+            </a>
+          ),
+        }),
     helper.accessor("stars", {
       header: "Stars",
       sortUndefined: "last",
@@ -282,42 +268,6 @@ const RepositoryDetails = ({ repo }: { repo: Repository }) => (
   </div>
 );
 
-const ActivityLinks = ({
-  name,
-  kind,
-  numbers,
-}: {
-  name: string;
-  kind: "issues" | "discussions";
-  numbers: number[];
-}) =>
-  numbers.length === 0 ? (
-    <span className="text-muted">0</span>
-  ) : (
-    <details className="min-w-16">
-      <summary
-        className="cursor-pointer font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-        aria-label={`View ${kind} in ${name} (${count.format(numbers.length)})`}
-      >
-        {count.format(numbers.length)}
-      </summary>
-      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-        {numbers.map((number) => (
-          <li key={number}>
-            <a
-              className={link}
-              href={`https://github.com/${name}/${kind}/${number}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              #{number}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-
 const typeLabels: Record<ContributionType, string> = {
   prs: "Pull requests",
   issues: "Issues",
@@ -330,15 +280,15 @@ export const App = ({ profile }: { profile: Profile }) => {
     { types: parseAsString, view: parseAsString },
     { history: "push" },
   );
-  const selectedTypes = useMemo(
+  const activeType = useMemo(
     () =>
-      contributionTypesFromQuery(typeQuery.types, typeQuery.view, hasActivity),
+      contributionTypeFromQuery(typeQuery.types, typeQuery.view, hasActivity),
     [typeQuery, hasActivity],
   );
   const repositories = useMemo(() => repositoryRows(profile), [profile]);
   const eligibleRows = useMemo(
-    () => filterContributionTypes(repositories, selectedTypes),
-    [repositories, selectedTypes],
+    () => filterContributionType(repositories, activeType),
+    [repositories, activeType],
   );
   const [theme, setTheme] = useState<Theme>(() => readTheme(window));
   useLayoutEffect(() => {
@@ -359,26 +309,26 @@ export const App = ({ profile }: { profile: Profile }) => {
     { history: "push" },
   );
   const sorting = useMemo(
-    () => sortingFromQuery(sortQuery, hasActivity),
-    [sortQuery, hasActivity],
+    () => sortingFromQuery(sortQuery, activeType),
+    [sortQuery, activeType],
   );
   const [expandedRepositories, setExpandedRepositories] = useState(
     () => new Set<string>(),
   );
   const columns = useMemo(
-    () => columnsFor(profile.username, hasActivity),
-    [profile.username, hasActivity],
+    () => columnsFor(profile.username, activeType),
+    [profile.username, activeType],
   );
   const languages = useMemo(
     () =>
       [
         ...new Set(
-          repositories.flatMap((repo) =>
+          eligibleRows.flatMap((repo) =>
             repo.language === null ? [] : [repo.language],
           ),
         ),
       ].sort((a, b) => a.localeCompare(b)),
-    [repositories],
+    [eligibleRows],
   );
   const selectedLanguages = useMemo(
     () => selectedLanguagesFromQuery(languageQuery, languages),
@@ -401,7 +351,7 @@ export const App = ({ profile }: { profile: Profile }) => {
     onSortingChange: (updater) => {
       void setSortQuery((current) =>
         sortingToQuery(
-          functionalUpdate(updater, sortingFromQuery(current, hasActivity)),
+          functionalUpdate(updater, sortingFromQuery(current, activeType)),
         ),
       );
     },
@@ -410,95 +360,21 @@ export const App = ({ profile }: { profile: Profile }) => {
     enableMultiSort: false,
   });
   const rows = table.getRowModel().rows;
-  const repositoryCount = profile.repositories.length;
+  const repositoryCount = eligibleRows.length;
   const repositoryLabel = repositoryCount === 1 ? "repository" : "repositories";
-  const isDefaultTypes =
-    selectedTypes.length === 1 && selectedTypes[0] === "prs";
-  const resultCount = isDefaultTypes ? repositoryCount : repositories.length;
-  const resultLabel = resultCount === 1 ? "repository" : "repositories";
-  const isFiltering =
-    !isDefaultTypes || query.trim() !== "" || selectedLanguages.length > 0;
-  const totalPRs = profile.repositories.reduce(
-    (total, repo) => total + repo.mergedPRs,
+  const isFiltering = query.trim() !== "" || selectedLanguages.length > 0;
+  const total = eligibleRows.reduce(
+    (sum, repo) =>
+      sum + (activeType === "prs" ? repo.mergedPRs : repo[activeType].length),
     0,
   );
-  return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-line pb-5">
-        <div>
-          <a
-            className={link}
-            href={`https://github.com/${profile.username}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            @{profile.username}
-          </a>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-            External Open Source Contributions
-          </h1>
-          <p className="mt-2 text-sm text-muted">
-            <strong className="text-ink">{count.format(totalPRs)}</strong>{" "}
-            {totalPRs === 1 ? "pull request" : "pull requests"} across{" "}
-            <strong className="text-ink">
-              {count.format(repositoryCount)}
-            </strong>{" "}
-            public {repositoryLabel}.
-          </p>
-        </div>
-        <Menu>
-          <MenuTrigger asChild>
-            <Button size="icon" aria-label="Theme" title={`Theme: ${theme}`}>
-              {themeIcons[theme]}
-            </Button>
-          </MenuTrigger>
-          <MenuContent>
-            <MenuRadioGroup
-              value={theme}
-              onValueChange={(value) => {
-                const next = v.parse(ThemeSchema, value);
-                setTheme(next);
-                saveTheme(window, next);
-              }}
-            >
-              {ThemeSchema.options.map((item) => (
-                <MenuRadioItem key={item} value={item}>
-                  {themeIcons[item]}
-                  {themeLabels[item]}
-                </MenuRadioItem>
-              ))}
-            </MenuRadioGroup>
-          </MenuContent>
-        </Menu>
-      </header>
-      {hasActivity && (
-        <fieldset className="mt-5 flex flex-wrap gap-2">
-          <legend className="sr-only">Contribution types</legend>
-          {contributionTypes.map((type) => (
-            <Button
-              key={type}
-              aria-pressed={selectedTypes.includes(type)}
-              className="aria-pressed:border-link aria-pressed:bg-subtle aria-pressed:text-link"
-              onClick={() => {
-                void setTypeQuery((current) => {
-                  const selected = contributionTypesFromQuery(
-                    current.types,
-                    current.view,
-                    hasActivity,
-                  );
-                  return contributionTypesToQuery(
-                    selected.includes(type)
-                      ? selected.filter((item) => item !== type)
-                      : [...selected, type],
-                  );
-                });
-              }}
-            >
-              {typeLabels[type]}
-            </Button>
-          ))}
-        </fieldset>
-      )}
+  const contributionLabel = {
+    prs: ["pull request", "pull requests"],
+    issues: ["issue", "issues"],
+    discussions: ["discussion", "discussions"],
+  }[activeType][total === 1 ? 0 : 1];
+  const content = (
+    <>
       <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="relative">
           <Search
@@ -605,7 +481,7 @@ export const App = ({ profile }: { profile: Profile }) => {
         aria-live="polite"
       >
         {isFiltering &&
-          `${count.format(rows.length)} of ${count.format(resultCount)} ${resultLabel}`}
+          `${count.format(rows.length)} of ${count.format(repositoryCount)} ${repositoryLabel}`}
       </output>
       <section
         className="overflow-x-auto rounded-lg border border-line bg-panel focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -741,6 +617,81 @@ export const App = ({ profile }: { profile: Profile }) => {
           </tbody>
         </table>
       </section>
+    </>
+  );
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-line pb-5">
+        <div>
+          <a
+            className={link}
+            href={`https://github.com/${profile.username}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            @{profile.username}
+          </a>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+            External Open Source Contributions
+          </h1>
+          <p className="mt-2 text-sm text-muted">
+            <strong className="text-ink">{count.format(total)}</strong>{" "}
+            {contributionLabel} across{" "}
+            <strong className="text-ink">
+              {count.format(repositoryCount)}
+            </strong>{" "}
+            public {repositoryLabel}.
+          </p>
+        </div>
+        <Menu>
+          <MenuTrigger asChild>
+            <Button size="icon" aria-label="Theme" title={`Theme: ${theme}`}>
+              {themeIcons[theme]}
+            </Button>
+          </MenuTrigger>
+          <MenuContent>
+            <MenuRadioGroup
+              value={theme}
+              onValueChange={(value) => {
+                const next = v.parse(ThemeSchema, value);
+                setTheme(next);
+                saveTheme(window, next);
+              }}
+            >
+              {ThemeSchema.options.map((item) => (
+                <MenuRadioItem key={item} value={item}>
+                  {themeIcons[item]}
+                  {themeLabels[item]}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuContent>
+        </Menu>
+      </header>
+      {hasActivity ? (
+        <Tabs
+          value={activeType}
+          onValueChange={(value) => {
+            const next = v.parse(v.picklist(contributionTypes), value);
+            void setTypeQuery(contributionTypeToQuery(next));
+          }}
+        >
+          <TabsList aria-label="Contribution types">
+            {contributionTypes.map((type) => (
+              <TabsTrigger key={type} value={type}>
+                {typeLabels[type]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {contributionTypes.map((type) => (
+            <TabsContent key={type} value={type}>
+              {type === activeType && content}
+            </TabsContent>
+          ))}
+        </Tabs>
+      ) : (
+        content
+      )}
     </main>
   );
 };

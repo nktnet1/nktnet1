@@ -117,26 +117,26 @@ defaults shown below. The names in the lists are examples. The checked-in
 }
 ```
 
-| Key                         | Meaning                                                                                                                                                                                                             |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `username`                  | GitHub login whose merged PRs are searched; repositories it owns are always excluded.                                                                                                                               |
-| `pagesUrl`                  | Optional absolute HTTP(S) URL for the interactive view link above the generated table.                                                                                                                              |
-| `excludeRepositories`       | Exact `owner/repo` names to exclude, case-insensitive.                                                                                                                                                              |
-| `excludeOwners`             | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown.                                                                               |
-| `minimumStars`              | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                                                                                                      |
-| `includeRepositories`       | Case-insensitive exact `owner/repo` names exempt from the star threshold only, such as official companion repositories.                                                                                             |
-| `secondaryRepositories`     | Case-insensitive exact `owner/repo` names to place below regular repositories but above documentation (default `[]`).                                                                                               |
-| `documentationRepositories` | Case-insensitive exact `owner/repo` names to place below secondary repositories but above the final tier (default `[]`).                                                                                            |
-| `deprioritizedRepositories` | Case-insensitive exact `owner/repo` names to place below all other matching repositories, regardless of sorting mode (default `[]`).                                                                                |
-| `minimumMergedPRs`          | Positive integer; repositories below this count are omitted.                                                                                                                                                        |
-| `trackActivity`             | Collect authored public issues and discussions in a collapsed README table and the Pages snapshot (default `false`, enabled for this profile). Requires an authenticated token with public Discussions read access. |
-| `sortBy`                    | `weighted` (default), `stars`, `contributions`, or `name`. Numeric sorts are descending, with alphabetical tie-breaks.                                                                                              |
-| `showDescriptions`          | Include an optional description column (default `false`).                                                                                                                                                           |
-| `showStars`                 | Include live Shields.io star badges (default `true`).                                                                                                                                                               |
-| `showLanguage`              | Include Shields.io primary-language name badges (default `false`, enabled in the profile configuration).                                                                                                            |
-| `cacheTtlSeconds`           | Cache lifetime in seconds (default `3600`). Set to `0` to disable reads and writes.                                                                                                                                 |
-| `languageOverrides`         | Map of canonical `owner/repo` names to explicit display labels, matched case-insensitively (default `{}`).                                                                                                          |
-| `maxPRLinks`                | Integer from 0 to 100, default `0`. Positive values add a column of individual PR links, highest numbers first.                                                                                                     |
+| Key                         | Meaning                                                                                                                                                                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `username`                  | GitHub login whose merged PRs are searched; repositories it owns are always excluded.                                                                                                                                       |
+| `pagesUrl`                  | Optional absolute HTTP(S) URL for the interactive view link above the generated table.                                                                                                                                      |
+| `excludeRepositories`       | Exact `owner/repo` names to exclude, case-insensitive.                                                                                                                                                                      |
+| `excludeOwners`             | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown.                                                                                       |
+| `minimumStars`              | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                                                                                                              |
+| `includeRepositories`       | Case-insensitive exact `owner/repo` names exempt from the star threshold only, such as official companion repositories.                                                                                                     |
+| `secondaryRepositories`     | Case-insensitive exact `owner/repo` names to place below regular repositories but above documentation (default `[]`).                                                                                                       |
+| `documentationRepositories` | Case-insensitive exact `owner/repo` names to place below secondary repositories but above the final tier (default `[]`).                                                                                                    |
+| `deprioritizedRepositories` | Case-insensitive exact `owner/repo` names to place below all other matching repositories, regardless of sorting mode (default `[]`).                                                                                        |
+| `minimumMergedPRs`          | Positive integer; repositories below this count are omitted.                                                                                                                                                                |
+| `trackActivity`             | Collect authored public issues and discussions in separate collapsed README tables and the Pages snapshot (default `false`, enabled for this profile). Requires an authenticated token with public Discussions read access. |
+| `sortBy`                    | `weighted` (default), `stars`, `contributions`, or `name`. Numeric sorts are descending, with alphabetical tie-breaks.                                                                                                      |
+| `showDescriptions`          | Include an optional description column (default `false`).                                                                                                                                                                   |
+| `showStars`                 | Include live Shields.io star badges (default `true`).                                                                                                                                                                       |
+| `showLanguage`              | Include Shields.io primary-language name badges (default `false`, enabled in the profile configuration).                                                                                                                    |
+| `cacheTtlSeconds`           | Cache lifetime in seconds (default `3600`). Set to `0` to disable reads and writes.                                                                                                                                         |
+| `languageOverrides`         | Map of canonical `owner/repo` names to explicit display labels, matched case-insensitively (default `{}`).                                                                                                                  |
+| `maxPRLinks`                | Integer from 0 to 100, default `0`. Positive values add a column of individual PR links, highest numbers first.                                                                                                             |
 
 The profile configuration uses a 100-star minimum, with exceptions for
 `Dokploy/website`, `gotenberg/gotenberg.dev`, `xabd/PrivacyScanner` and
@@ -306,25 +306,23 @@ public external repositories. Both open and closed items are counted. Comments,
 replies, reviews, and unmerged PRs are not counted. The activity collection honours
 owner and repository exclusions but not the minimum stars or merged PR thresholds,
 so repositories with no merged PRs can appear here. Only repository names and item
-numbers are published. The README shows repository counts in a separate, collapsed
-**Issues and discussions** table when activity exists, with separate total counts
-in its collapsed heading and per-repository counts in the table. On Pages, each
-count can be expanded to open individual items.
+numbers are published. The README shows separate, collapsed **Issues** and
+**Discussions** tables with a total in each heading and linked per-repository
+counts. Empty categories are omitted. Each count links directly to the
+repository's GitHub issues or discussions search filtered by author, rather
+than listing individual items.
 
-Pages displays one table with sortable Pull Requests, Issues and Discussions
-columns when activity is tracked. The **Pull requests** filter is enabled by
-default; **Issues** and **Discussions** independently include additional rows.
-Selected contribution types are combined with OR, so enabling all three shows
-all qualifying repositories without duplicates. Deselecting all three shows no
-rows. Search, languages and sorting apply to this same table. The original PR
-ranking and headline total are unchanged. A repository outside the ranked PR
-snapshot displays zero qualifying PRs (not necessarily zero lifetime PRs), no
-snapshot star count, and no language or other metadata. Language filters exclude
-rows with no language. The `types` URL parameter preserves selection, e.g.
-`?types=prs,issues,discussions` or `?types=issues`; `?types=none` deselects all.
-The legacy `?view=activity` link selects issues and discussions. This is public
-data, not a private view. Older snapshots without activity remain valid and
-show only the PR table, with no type filters.
+Pages offers three separate tabs: **Pull requests** (default), **Issues**, and
+**Discussions**. Each shows only repositories with contributions of that type,
+with its own total and sortable count column. The activity tabs rank by their
+own count, then repository name; the original PR ranking is unchanged. Search,
+language filters and compatible sorts remain shared. Repository metadata is
+shown where available in the PR snapshot. The selected tab is shared via
+`?view=issues` or `?view=discussions`; the default PR tab removes the parameter.
+Legacy `?view=activity` opens Issues, and old `types` selections resolve to the
+first selected tab in PR, Issues, Discussions order (or PRs if none). This is
+public data, not a private view. Older snapshots without activity show only the
+PR table.
 
 Issues use GitHub REST search and discussions use authenticated GraphQL search.
 Use `GH_TOKEN` (or `GITHUB_TOKEN`) with read access to public Discussions. If the
@@ -335,7 +333,7 @@ searches exceeding the 1,000-result limit abort generation before writing, rathe
 than publishing misleading zero or partial counts. Activity searches use separate
 cache entries and support `--refresh` and `--offline`. Disable `trackActivity` if
 you want PR-only generation without an authenticated Discussions search. Preview
-mode includes the same activity table as write mode, without changing either file.
+mode includes the same activity tables as write mode, without changing either file.
 
 ### Interactive contribution table
 

@@ -777,7 +777,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     );
   expect(await run(args("generate"), env, fetcher, io)).toBe(0);
   expect(io.out.mock.calls.flat().join("")).toContain(
-    "<summary>Issues and discussions (1 issue, 1 discussion)</summary>",
+    "<summary>Issues (1)</summary>",
   );
   expect(await readFile(readmePath, "utf8")).toBe(original);
   await expect(
@@ -797,15 +797,18 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     "**1 external repository** &middot; **1 merged PR**",
   );
   const [prSection, activitySection] = readme.split(
-    "<details>\n<summary>Issues and discussions (1 issue, 1 discussion)</summary>",
+    "<details>\n<summary>Issues (1)</summary>",
   );
   expect(prSection).not.toContain("Discussions");
   expect(prSection).not.toContain("Issues");
-  expect(activitySection).toMatch(
-    /\| Repository\s*\| Issues\s*\| Discussions\s*\|/,
+  expect(activitySection).toMatch(/\| Repository\s*\|\s*Issues\s*\|/);
+  expect(activitySection).toContain(
+    "[1](https://github.com/other/example/issues?q=is%3Aissue+author%3Anktnet1)",
   );
-  expect(activitySection).toMatch(
-    /\| \[other\/example\]\(https:\/\/github\.com\/other\/example\)\s*\|\s*1\s*\|\s*1\s*\|/,
+  expect(activitySection).toContain("<summary>Discussions (1)</summary>");
+  expect(activitySection).toMatch(/\| Repository\s*\|\s*Discussions\s*\|/);
+  expect(activitySection).toContain(
+    "[1](https://github.com/other/example/discussions?discussions_q=author%3Anktnet1)",
   );
   expect(activitySection).toContain("</details>");
   const path = join(directory, "contributions-data.json");

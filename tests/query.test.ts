@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  contributionTypesFromQuery,
-  contributionTypesToQuery,
+  contributionTypeFromQuery,
+  contributionTypeToQuery,
   selectedLanguagesFromQuery,
   sortingFromQuery,
   sortingToQuery,
@@ -12,7 +12,10 @@ describe("URL state validation", () => {
     "restores and serialises both sort directions for %s",
     (sort) => {
       for (const order of ["asc", "desc"]) {
-        const sorting = sortingFromQuery({ sort, order });
+        const sorting = sortingFromQuery(
+          { sort, order },
+          sort === "issues" || sort === "discussions" ? sort : "prs",
+        );
         expect(sorting).toEqual([{ id: sort, desc: order === "desc" }]);
         expect(sortingToQuery(sorting)).toEqual({ sort, order });
       }
@@ -43,48 +46,51 @@ describe("URL state validation", () => {
   });
 });
 
-describe("Contribution type URL filters", () => {
-  it("defaults to PRs, respects the old activity link, and ignores unavailable activity", () => {
-    expect(contributionTypesFromQuery(null, null, true)).toEqual(["prs"]);
-    expect(contributionTypesFromQuery(null, "activity", true)).toEqual([
-      "issues",
-      "discussions",
-    ]);
-    expect(contributionTypesFromQuery(null, "other", true)).toEqual(["prs"]);
-    expect(contributionTypesFromQuery("issues", "activity", false)).toEqual([
-      "prs",
-    ]);
-    expect(contributionTypesFromQuery("prs", "activity", true)).toEqual([
-      "prs",
-    ]);
-    expect(
-      contributionTypesFromQuery(
-        "discussions,prs,issues,issues,unknown",
-        null,
-        true,
-      ),
-    ).toEqual(["prs", "issues", "discussions"]);
-    expect(contributionTypesFromQuery("none", null, true)).toEqual([]);
-  });
-  it("serialises selections canonically and clears the legacy view key", () => {
-    expect(contributionTypesToQuery(["prs"])).toEqual({
+describe("Contribution tab URL state", () => {
+  it.each([
+    [null, null, true, "prs"],
+    [null, "activity", true, "issues"],
+    [null, "other", true, "prs"],
+    [null, "prs", true, "prs"],
+    [null, "issues", true, "issues"],
+    ["prs", "discussions", true, "discussions"],
+    ["issues", "activity", false, "prs"],
+    ["prs", "activity", true, "prs"],
+    ["discussions,prs,issues,unknown", null, true, "prs"],
+    ["discussions,issues", null, true, "issues"],
+    ["discussions", null, true, "discussions"],
+    ["none", null, true, "prs"],
+  ] as const)(
+    "resolves legacy and current tab links (%s, %s, %s)",
+    (types, view, hasActivity, expected) => {
+      expect(contributionTypeFromQuery(types, view, hasActivity)).toBe(
+        expected,
+      );
+    },
+  );
+  it("serialises exactly one tab and clears legacy filters", () => {
+    expect(contributionTypeToQuery("prs")).toEqual({ types: null, view: null });
+    expect(contributionTypeToQuery("issues")).toEqual({
       types: null,
-      view: null,
+      view: "issues",
     });
-    expect(
-      contributionTypesToQuery(["discussions", "prs", "discussions"]),
-    ).toEqual({ types: "prs,discussions", view: null });
-    expect(contributionTypesToQuery([])).toEqual({ types: "none", view: null });
+    expect(contributionTypeToQuery("discussions")).toEqual({
+      types: null,
+      view: "discussions",
+    });
   });
-  it("ignores activity sorting when the snapshot does not contain activity", () => {
-    expect(sortingFromQuery({ sort: "issues", order: "desc" }, false)).toEqual(
-      [],
-    );
-    expect(
-      sortingFromQuery({ sort: "discussions", order: "asc" }, false),
-    ).toEqual([]);
-    expect(sortingFromQuery({ sort: "stars", order: "desc" }, false)).toEqual([
-      { id: "stars", desc: true },
-    ]);
+  it("ignores count sorts from another tab and preserves common sorts", () => {
+    for (const [sort, type] of [
+      ["issues", "prs"],
+      ["discussions", "issues"],
+      ["mergedPRs", "discussions"],
+    ] as const) {
+      expect(sortingFromQuery({ sort, order: "desc" }, type)).toEqual([]);
+    }
+    for (const type of ["prs", "issues", "discussions"] as const) {
+      expect(sortingFromQuery({ sort: "stars", order: "desc" }, type)).toEqual([
+        { id: "stars", desc: true },
+      ]);
+    }
   });
 });

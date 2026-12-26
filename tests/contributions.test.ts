@@ -579,7 +579,7 @@ describe("render", () => {
     ).toBe(render(config(), items));
   });
 
-  it("appends a separate collapsed activity table without changing PR totals or priority tiers", () => {
+  it("appends separate collapsed issue and discussion tables with linked counts without changing PR tiers", () => {
     const settings = config({
       trackActivity: true,
       secondaryRepositories: ["other/docs"],
@@ -592,37 +592,51 @@ describe("render", () => {
       { name: "other/repo", issues: [4, 5], discussions: [] },
       { name: "other/activity_only", issues: [], discussions: [6] },
     ];
-    const table = [
+    const issues = [
       "<details>",
-      "<summary>Issues and discussions (2 issues, 1 discussion)</summary>",
+      "<summary>Issues (2)</summary>",
       "",
-      "| Repository | Issues | Discussions |",
-      "| :--- | ---: | ---: |",
-      "| [other/repo](https://github.com/other/repo) | 2 | 0 |",
-      "| [other/activity&#95;only](https://github.com/other/activity_only) | 0 | 1 |",
+      "| Repository | Issues |",
+      "| :--- | ---: |",
+      "| [other/repo](https://github.com/other/repo) | [2](https://github.com/other/repo/issues?q=is%3Aissue+author%3Anktnet1) |",
+      "",
+      "</details>",
+    ].join("\n");
+    const discussions = [
+      "<details>",
+      "<summary>Discussions (1)</summary>",
+      "",
+      "| Repository | Discussions |",
+      "| :--- | ---: |",
+      "| [other/activity&#95;only](https://github.com/other/activity_only) | [1](https://github.com/other/activity_only/discussions?discussions_q=author%3Anktnet1) |",
       "",
       "</details>",
     ].join("\n");
     const prOnly = render(settings, items);
-    expect(render(settings, items, activity)).toBe(`${prOnly}\n\n${table}`);
+    expect(render(settings, items, activity)).toBe(
+      `${prOnly}\n\n${issues}\n\n${discussions}`,
+    );
     expect(render(settings, items, [])).toBe(prOnly);
     expect(render(settings, [], activity)).toBe(
-      `*No matching public merged pull requests.*\n\n${table}`,
+      `*No matching public merged pull requests.*\n\n${issues}\n\n${discussions}`,
+    );
+    expect(render(settings, items, [activity[0]])).toBe(
+      `${prOnly}\n\n${issues}`,
+    );
+    expect(render(settings, items, [activity[1]])).toBe(
+      `${prOnly}\n\n${discussions}`,
     );
     expect(
       render(settings, items, [
-        { name: "other/repo", issues: [1], discussions: [2, 3] },
+        { name: "other/repo", issues: [], discussions: [] },
       ]),
-    ).toContain(
-      "<summary>Issues and discussions (1 issue, 2 discussions)</summary>",
-    );
-    expect(
-      render(settings, items, [
-        { name: "other/repo", issues: [], discussions: [1] },
-      ]),
-    ).toContain(
-      "<summary>Issues and discussions (0 issues, 1 discussion)</summary>",
-    );
+    ).toBe(prOnly);
+    const both = render(settings, items, [
+      { name: "other/repo", issues: [1], discussions: [2, 3] },
+    ]);
+    expect(both).toContain("<summary>Issues (1)</summary>");
+    expect(both).toContain("<summary>Discussions (2)</summary>");
+    expect(both).not.toContain("/discussions/2");
   });
 
   it("supports hiding stars and renders an empty result", () => {

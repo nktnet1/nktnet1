@@ -20,12 +20,13 @@ type SortQuery = { sort: string | null; order: string | null };
 
 export const sortingFromQuery = (
   query: SortQuery,
-  hasActivity = true,
+  type: ContributionType = "prs",
 ): SortingState => {
   const result = v.safeParse(SortQuerySchema, query);
   return result.success &&
-    (hasActivity ||
-      (result.output.sort !== "issues" && result.output.sort !== "discussions"))
+    ["name", "stars", "language", type === "prs" ? "mergedPRs" : type].includes(
+      result.output.sort,
+    )
     ? [{ id: result.output.sort, desc: result.output.order === "desc" }]
     : [];
 };
@@ -45,26 +46,27 @@ export const selectedLanguagesFromQuery = (
   available: readonly string[],
 ) => available.filter((language) => selected.includes(language));
 
-// Keep the old activity URL working; new links use an independent type filter.
-export const contributionTypesFromQuery = (
+// Old combined views resolve to one tab (PRs first, then issues, then discussions).
+export const contributionTypeFromQuery = (
   types: string | null,
   view: string | null,
   hasActivity: boolean,
-): ContributionType[] => {
+): ContributionType => {
   if (!hasActivity) {
-    return ["prs"];
+    return "prs";
   }
-  if (types === null) {
-    return view === "activity" ? ["issues", "discussions"] : ["prs"];
+  if (view === "prs" || view === "issues" || view === "discussions") {
+    return view;
   }
-  return contributionTypes.filter((type) => types.split(",").includes(type));
+  if (types !== null) {
+    return (
+      contributionTypes.find((type) => types.split(",").includes(type)) ?? "prs"
+    );
+  }
+  return view === "activity" ? "issues" : "prs";
 };
 
-export const contributionTypesToQuery = (
-  selected: readonly ContributionType[],
-) => {
-  const types = contributionTypes
-    .filter((type) => selected.includes(type))
-    .join(",");
-  return { types: types === "prs" ? null : types || "none", view: null };
-};
+export const contributionTypeToQuery = (type: ContributionType) => ({
+  types: null,
+  view: type === "prs" ? null : type,
+});

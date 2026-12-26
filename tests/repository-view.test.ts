@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  filterContributionTypes,
+  activityRows,
+  activityUrl,
+  filterContributionType,
   repositoryRows,
 } from "../src/repository-view.ts";
 import type { Profile } from "../src/schemas.ts";
@@ -35,7 +37,7 @@ const profile: Profile = {
 const names = (rows: ReturnType<typeof repositoryRows>) =>
   rows.map((repo) => repo.name);
 
-describe("Unified contribution rows", () => {
+describe("Separate contribution rows", () => {
   it("joins repositories case-insensitively without changing PR order or inventing missing metadata", () => {
     expect(repositoryRows(profile)).toEqual([
       { ...profile.repositories[0], issues: [3, 2], discussions: [4] },
@@ -70,43 +72,59 @@ describe("Unified contribution rows", () => {
       repositoryRows({ ...profile, repositories: [], activity: [] }),
     ).toEqual([]);
   });
-  it("ORs independent type selections, includes each repository once, and handles no selection", () => {
+  it("keeps each table separate and preserves PR ranking", () => {
     const rows = repositoryRows(profile);
-    expect(names(filterContributionTypes(rows, ["prs"]))).toEqual([
+    expect(names(filterContributionType(rows, "prs"))).toEqual([
       "owner/Beta",
       "owner/pr-only",
     ]);
-    expect(names(filterContributionTypes(rows, ["issues"]))).toEqual([
+    expect(names(filterContributionType(rows, "issues"))).toEqual([
       "owner/Beta",
       "other/issue-only",
     ]);
-    expect(names(filterContributionTypes(rows, ["discussions"]))).toEqual([
-      "owner/Beta",
+    expect(names(filterContributionType(rows, "discussions"))).toEqual([
       "other/discussion-only",
-    ]);
-    expect(names(filterContributionTypes(rows, ["prs", "issues"]))).toEqual([
       "owner/Beta",
-      "owner/pr-only",
-      "other/issue-only",
+    ]);
+    expect(filterContributionType([], "prs")).toEqual([]);
+    expect(filterContributionType([], "issues")).toEqual([]);
+  });
+  it("orders each activity by its own count, then name, without mutating the input", () => {
+    const activity = [
+      { name: "owner/zeta", issues: [1, 2], discussions: [1, 2, 3] },
+      { name: "owner/alpha", issues: [1, 2], discussions: [1] },
+      { name: "owner/beta", issues: [1], discussions: [1, 2] },
+    ];
+    expect(activityRows(activity, "issues").map((repo) => repo.name)).toEqual([
+      "owner/alpha",
+      "owner/zeta",
+      "owner/beta",
     ]);
     expect(
-      names(filterContributionTypes(rows, ["issues", "discussions"])),
-    ).toEqual(["owner/Beta", "other/issue-only", "other/discussion-only"]);
-    expect(
-      filterContributionTypes(rows, ["prs", "issues", "discussions"]),
-    ).toEqual(rows);
-    expect(filterContributionTypes(rows, [])).toEqual([]);
+      activityRows(activity, "discussions").map((repo) => repo.name),
+    ).toEqual(["owner/zeta", "owner/beta", "owner/alpha"]);
+    expect(activity.map((repo) => repo.name)).toEqual([
+      "owner/zeta",
+      "owner/alpha",
+      "owner/beta",
+    ]);
   });
-  it("searches the selected rows with the existing language and relevance filters", () => {
+  it("links to author-filtered GitHub lists, not individual items", () => {
+    expect(activityUrl("owner/repo", "example", "issues")).toBe(
+      "https://github.com/owner/repo/issues?q=is%3Aissue+author%3Aexample",
+    );
+    expect(activityUrl("owner/repo", "example", "discussions")).toBe(
+      "https://github.com/owner/repo/discussions?discussions_q=author%3Aexample",
+    );
+  });
+  it("searches only the active table using existing language and relevance filters", () => {
     const find = createRepositorySearch(
-      filterContributionTypes(repositoryRows(profile), [
-        "issues",
-        "discussions",
-      ]),
+      filterContributionType(repositoryRows(profile), "issues"),
     );
     expect(names(find("issue-only", []))).toEqual(["other/issue-only"]);
     expect(names(find("database", ["TypeScript"]))).toEqual(["owner/Beta"]);
     expect(find("issue-only", ["TypeScript"])).toEqual([]);
     expect(find("pr-only", [])).toEqual([]);
+    expect(find("discussion-only", [])).toEqual([]);
   });
 });

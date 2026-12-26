@@ -36,12 +36,38 @@ export const repositoryRows = (profile: Profile): RepositoryRow[] => {
   return [...rows.values()];
 };
 
-export const filterContributionTypes = (
+export type ActivityKind = Exclude<ContributionType, "prs">;
+
+// Each activity view has its own ordering, independent of the PR ranking.
+export const activityRows = <
+  Row extends { name: string } & Record<ActivityKind, number[]>,
+>(
+  rows: readonly Row[],
+  kind: ActivityKind,
+): Row[] =>
+  rows
+    .filter((repo) => repo[kind].length > 0)
+    .sort(
+      (a, b) => b[kind].length - a[kind].length || a.name.localeCompare(b.name),
+    );
+
+export const filterContributionType = (
   rows: RepositoryRow[],
-  selected: readonly ContributionType[],
+  type: ContributionType,
 ) =>
-  rows.filter((repo) =>
-    selected.some((type) =>
-      type === "prs" ? repo.mergedPRs > 0 : repo[type].length > 0,
-    ),
-  );
+  type === "prs"
+    ? rows.filter((repo) => repo.mergedPRs > 0)
+    : activityRows(rows, type);
+
+export const activityUrl = (
+  name: string,
+  username: string,
+  kind: ActivityKind,
+) => {
+  const author = `author:${username}`;
+  const query =
+    kind === "issues"
+      ? new URLSearchParams({ q: `is:issue ${author}` })
+      : new URLSearchParams({ discussions_q: author });
+  return `https://github.com/${name}/${kind}?${query}`;
+};
