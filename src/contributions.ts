@@ -14,6 +14,7 @@ const weightedScore = ({ repository, numbers }: Contribution) =>
 export const collect = async (
   config: Config,
   client: GitHubClient,
+  onRepository?: (current: number, total: number, name: string) => void,
 ): Promise<Contribution[]> => {
   const owners = new Set(
     [config.username, ...config.excludeOwners].map((owner) =>
@@ -41,7 +42,9 @@ export const collect = async (
     groups.set(key, group);
   }
   const canonical = new Map<string, Contribution>();
-  for (const group of groups.values()) {
+  const candidates = [...groups.values()];
+  for (const [index, group] of candidates.entries()) {
+    onRepository?.(index + 1, candidates.length, group.name);
     const repository = await client.repository(group.name);
     if (
       repository.private ||

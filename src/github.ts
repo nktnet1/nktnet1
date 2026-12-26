@@ -11,7 +11,16 @@ const api = "https://api.github.com";
 const pageSize = 100;
 const searchLimit = 1000;
 
-export const createClient = (fetcher: typeof fetch, token?: string) => {
+export const createClient = (
+  fetcher: typeof fetch,
+  token?: string,
+  onPage?: (
+    page: number,
+    pages: number,
+    fetched: number,
+    total: number,
+  ) => void,
+) => {
   const get = async (path: string) => {
     const headers = new Headers({
       Accept: "application/vnd.github+json",
@@ -64,7 +73,9 @@ export const createClient = (fetcher: typeof fetch, token?: string) => {
       const first = await getPage(1);
       const total = first.total_count;
       const items = [...first.items];
-      for (let page = 2; page <= Math.ceil(total / pageSize); page += 1) {
+      const pages = Math.max(1, Math.ceil(total / pageSize));
+      onPage?.(1, pages, items.length, total);
+      for (let page = 2; page <= pages; page += 1) {
         const next = await getPage(page);
         if (next.total_count !== total) {
           throw new Error(
@@ -72,6 +83,7 @@ export const createClient = (fetcher: typeof fetch, token?: string) => {
           );
         }
         items.push(...next.items);
+        onPage?.(page, pages, items.length, total);
       }
       const keys = new Set(
         items.map(

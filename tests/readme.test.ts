@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   END,
+  formatReadme,
   readConfig,
   readReadme,
   replaceSection,
@@ -41,6 +42,23 @@ describe("README", () => {
       /exactly one ordered pair/,
     );
   });
+  it.each(["\n", "\r\n"])(
+    "formats the complete generated README with Biome, preserving its line ending",
+    (newline) => {
+      const path = join(directory, "README.md");
+      const content =
+        `# Profile\n${START}\n| A | B |\n| --- | ---: |\n| long | 1 |\n${END}\n`.replaceAll(
+          "\n",
+          newline,
+        );
+      const formatted = formatReadme(path, content);
+      expect(formatted).toContain(`# Profile${newline}${newline}`);
+      expect(formatted).toContain(`| A    |   B |${newline}`);
+      expect(formatted).toContain(`| long |   1 |${newline}`);
+      expect(formatReadme(path, formatted)).toBe(formatted);
+      expect(formatted.replaceAll(newline, "")).not.toMatch(/[\r\n]/);
+    },
+  );
   it("reads and updates the README atomically and avoids redundant writes", async () => {
     const path = join(directory, "README.md");
     await writeFile(path, before);

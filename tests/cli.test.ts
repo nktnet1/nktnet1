@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run } from "../src/cli.ts";
 import { END, START } from "../src/readme.ts";
@@ -24,6 +25,8 @@ const output = () => ({
   out: vi.fn<(message: string) => void>(),
   err: vi.fn<(message: string) => void>(),
 });
+const logs = (io: ReturnType<typeof output>) =>
+  stripVTControlCharacters(io.err.mock.calls.flat().join(""));
 const args = (command: string, ...flags: string[]) => [
   command,
   "--config",
@@ -107,12 +110,83 @@ describe("CLI", () => {
     const after = await readFile(readmePath, "utf8");
     expect(after).toContain("# Profile\n");
     expect(after).toContain("other/example");
+    expect(after).toContain("# Profile\n\n");
+    expect(logs(io)).toContain(" with Biome\n");
+    expect(logs(io)).toContain("Writing ");
     expect(after).not.toContain("\nold\n");
     expect(await run(args("generate", "--write"), {}, fetchFixture(), io)).toBe(
       0,
     );
     expect(await readFile(readmePath, "utf8")).toBe(after);
-    expect(io.err.mock.calls.flat().join("")).toContain("already up to date");
+    expect(logs(io)).toContain("already up to date");
+  });
+  it("logs search and repository progress before the next request and keeps stdout clean", async () => {
+    const io = output();
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(async () => {
+        expect(logs(io)).toContain(
+          "Searching merged pull requests for nktnet1",
+        );
+        return Response.json({
+          total_count: 101,
+          incomplete_results: false,
+          items: Array.from({ length: 100 }, (_, index) => ({
+            repository_url: "https://api.github.com/repos/other/example",
+            number: index + 1,
+          })),
+        });
+      })
+      .mockImplementationOnce(async () => {
+        expect(logs(io)).toContain("  [1/2] 100/101 merged PRs fetched");
+        return Response.json({
+          total_count: 101,
+          incomplete_results: false,
+          items: [
+            {
+              repository_url: "https://api.github.com/repos/other/second",
+              number: 1,
+            },
+          ],
+        });
+      })
+      .mockImplementationOnce(async () => {
+        expect(logs(io)).toContain("  [2/2] 101/101 merged PRs fetched");
+        expect(logs(io)).toContain("Fetching metadata for 2 repositories");
+        expect(logs(io)).toContain("  [1/2] other/example");
+        expect(logs(io)).not.toContain("  [2/2] other/second");
+        return metadata();
+      })
+      .mockImplementationOnce(async () => {
+        expect(logs(io)).toContain("  [2/2] other/second");
+        return Response.json({
+          ...(await metadata().json()),
+          full_name: "other/second",
+        });
+      });
+    expect(await run(args("generate"), {}, fetcher, io)).toBe(0);
+    expect(logs(io)).toContain("Rendering 2 matching repositories");
+    expect(logs(io)).toContain("Preview ready");
+    expect(io.out).toHaveBeenCalledTimes(1);
+    expect(io.out.mock.calls[0][0]).toMatch(/^\*\*2 repositories\*\*/);
+    expect(logs(io)).not.toContain("Formatting");
+    expect(await readFile(readmePath, "utf8")).toBe(original);
+  });
+  it("does not write if the formatter fails", async () => {
+    const io = output();
+    const path = join(directory, "README.json");
+    await writeFile(path, original);
+    expect(
+      await run(
+        ["generate", "--config", configPath, "--readme", path, "--write"],
+        {},
+        fetchFixture(),
+        io,
+      ),
+    ).toBe(1);
+    expect(logs(io)).toContain("Formatting");
+    expect(logs(io)).not.toContain("Writing");
+    expect(await readFile(path, "utf8")).toBe(original);
   });
   it("does not write after a GitHub failure", async () => {
     const io = output();

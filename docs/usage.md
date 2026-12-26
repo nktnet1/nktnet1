@@ -23,8 +23,9 @@ APIs and `util.styleText`, with Commander and Valibot.
    <!-- contributions:end -->
    ```
 
-   Each marker must be on its own line and occur exactly once. Everything outside
-   those markers is preserved. The HTML comment is hidden on the rendered profile.
+   Each marker must be on its own line and occur exactly once. Generation replaces
+   only the marked content, then Biome formats the complete Markdown file. The
+   HTML comment is hidden on the rendered profile.
 3. Use Node.js 26 (see `.nvmrc`) and pnpm 12.30.1 (see `packageManager`). For example,
    with nvm and npm already installed:
 
@@ -56,6 +57,12 @@ APIs and `util.styleText`, with Commander and Valibot.
    pnpm contributions generate --write
    git diff -- README.md
    ```
+
+   Progress is written to stderr as search pages and repository metadata are
+   fetched. Preview Markdown is written to stdout, so it can be redirected
+   without including progress messages. With `--write`, the installed Biome
+   formatter processes the generated README before it is written atomically.
+   No formatting or file changes occur in preview mode.
 
    Commit and push the files to your profile repository.
 
@@ -184,16 +191,24 @@ do not require tokens or live GitHub access.
   Contributions via direct commits, reviews, issues, unmerged PRs and private
   repositories are intentionally not included. Your forks and personal
   repositories are excluded by owner; exclude your organisations explicitly.
-- Fetches all search pages and metadata. GitHub Search has a 1,000-result limit;
+- Fetches all search pages and metadata, using 100 results per search page and
+  one metadata request per distinct, non-excluded repository name. Requests are
+  deliberately sequential, following [GitHub's REST API best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#avoid-concurrent-requests)
+  to reduce secondary rate-limit risk. Local configuration and README reads run
+  concurrently. Each HTTP request has a 30-second timeout.
+- GitHub Search has a 1,000-result limit;
   if exceeded, the generator fails rather than silently truncating the list.
   Date-partitioned searches could be added if you reach that limit.
 - Rejects invalid configuration, missing or duplicated markers, malformed API
   data, incomplete search results, and HTTP errors. On these failures it leaves
   the previous README untouched. A successful empty search produces a short
   empty-state message, so review first-time results for token visibility issues.
-- A dry run is the default; writes are explicit. Updates use a temporary file
-  and rename, check for concurrent modifications, preserve LF or CRLF line
-  endings in the generated block, and skip unchanged output.
+- A dry run is the default and writes are explicit. Biome formats the entire
+  generated Markdown document before it is written, preserving the existing
+  marker line-ending style (LF or CRLF). Formatting can adjust whitespace outside
+  the marked section. If formatting fails, the previous README remains unchanged.
+  Updates use a temporary file and rename, check for concurrent modifications and
+  skip unchanged output.
 - The generator does not send your README or config to GitHub; it only sends
   the search and repository requests required to retrieve public contribution
   information. It does not use a third-party service or GitHub API SDK.

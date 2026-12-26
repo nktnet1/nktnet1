@@ -4,6 +4,7 @@ import * as v from "valibot";
 import { collect, render } from "./contributions.ts";
 import { createClient } from "./github.ts";
 import {
+  formatReadme,
   readConfig,
   readReadme,
   replaceSection,
@@ -34,8 +35,10 @@ export const run = async (
     command
       .option("-c, --config <path>", "Configuration JSON", "contributions.json")
       .option("-r, --readme <path>", "Profile README", "README.md");
-  const report = (message: string) =>
-    io.err(`${styleText("green", message)}\n`);
+  const stage = (label: string, detail: string) =>
+    io.err(`\n${styleText("cyan", label)} ${detail}\n`);
+  const step = (label: string, detail: string) =>
+    io.err(`  ${styleText("gray", label)} ${detail}\n`);
   paths(
     program
       .command("validate")
@@ -49,7 +52,7 @@ export const run = async (
     });
     await readConfig(parsed.config);
     await readReadme(parsed.readme);
-    report("Configuration and README are valid.");
+    io.err(`Configuration and README are ${styleText("green", "valid")}.\n`);
   });
   paths(
     program
@@ -58,29 +61,58 @@ export const run = async (
         "Preview generated Markdown, or update the README with --write.",
       ),
   )
-    .option("--write", "Replace only the marked README section", false)
+    .option(
+      "--write",
+      "Replace the marked section and format the README",
+      false,
+    )
     .action(async (options: unknown) => {
       const parsed = v.parse(OptionsSchema, options);
-      const config = await readConfig(parsed.config);
-      const before = await readReadme(parsed.readme);
+      stage("Reading", "configuration and README");
+      const [config, before] = await Promise.all([
+        readConfig(parsed.config),
+        readReadme(parsed.readme),
+      ]);
       const credentials = v.parse(EnvSchema, env);
+      stage("Searching", `merged pull requests for ${config.username}`);
       const items = await collect(
         config,
-        createClient(fetcher, credentials.GH_TOKEN ?? credentials.GITHUB_TOKEN),
+        createClient(
+          fetcher,
+          credentials.GH_TOKEN ?? credentials.GITHUB_TOKEN,
+          (page, pages, fetched, total) =>
+            step(
+              `[${page}/${pages}]`,
+              `${fetched}/${total} merged PRs fetched`,
+            ),
+        ),
+        (current, total, name) => {
+          if (current === 1) {
+            stage("Fetching", `metadata for ${total} repositories`);
+          }
+          step(`[${current}/${total}]`, name);
+        },
       );
+      stage("Rendering", `${items.length} matching repositories`);
       const markdown = render(config, items);
       if (parsed.write) {
-        const changed = await writeReadme(
+        stage(
+          "Formatting",
+          `${stripVTControlCharacters(parsed.readme)} with Biome`,
+        );
+        const formatted = formatReadme(
           parsed.readme,
-          before,
           replaceSection(before, markdown),
         );
-        report(
+        stage("Writing", stripVTControlCharacters(parsed.readme));
+        const changed = await writeReadme(parsed.readme, before, formatted);
+        io.err(
           changed
-            ? `Updated ${items.length} repositories.`
-            : "README already up to date.",
+            ? `\n${styleText("green", "Updated")} ${items.length} repositories.\n\n`
+            : `\nREADME already ${styleText("green", "up to date")}.\n\n`,
         );
       } else {
+        io.err(`\n${styleText("green", "Preview ready")}.\n\n`);
         io.out(`${markdown}\n`);
       }
     });

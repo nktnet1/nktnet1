@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import * as v from "valibot";
 import { ConfigSchema } from "./schemas.ts";
 
@@ -34,6 +36,28 @@ export const replaceSection = (readme: string, content: string) => {
   const newline = text.slice(start, start + 2) === "\r\n" ? "\r\n" : "\n";
   return `${text.slice(0, start)}${newline}${content.replace(/\r?\n/g, newline)}${newline}${text.slice(end)}`;
 };
+
+// Format in memory so a failed formatter never leaves a partially updated README.
+export const formatReadme = (path: string, content: string) =>
+  v.parse(
+    MarkedReadmeSchema,
+    execFileSync(
+      process.execPath,
+      [
+        fileURLToPath(import.meta.resolve("@biomejs/biome/bin/biome")),
+        "format",
+        `--stdin-file-path=${path}`,
+        `--md-formatter-line-ending=${content.includes(`${START}\r\n`) ? "crlf" : "lf"}`,
+      ],
+      {
+        input: content,
+        encoding: "utf8",
+        maxBuffer: 16 * 1024 * 1024,
+        timeout: 30_000,
+        stdio: ["pipe", "pipe", "pipe"],
+      },
+    ),
+  );
 
 export const writeReadme = async (
   path: string,
