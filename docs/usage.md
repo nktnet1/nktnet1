@@ -59,7 +59,10 @@ APIs and `util.styleText`, with Commander and Valibot.
    ```
 
    Progress is written to stderr as search pages and repository metadata are
-   fetched. Preview Markdown is written to stdout, so it can be redirected
+   fetched, with elapsed times for individual search pages and repository requests.
+   The log also reports the number of matching repositories and merged PRs, and
+   the total generation time, including formatting and writing when enabled.
+   Preview Markdown is written to stdout, so it can be redirected
    without including progress messages. With `--write`, the installed Biome
    formatter processes the generated README before it is written atomically.
    No formatting or file changes occur in preview mode.
@@ -79,6 +82,7 @@ defaults shown below. The names in the lists are examples. The checked-in
   "excludeOwners": ["example-owner"],
   "minimumStars": 0,
   "includeRepositories": ["example-org/docs"],
+  "deprioritizedRepositories": ["example-org/curated-list"],
   "minimumMergedPRs": 1,
   "sortBy": "weighted",
   "showDescriptions": false,
@@ -87,30 +91,33 @@ defaults shown below. The names in the lists are examples. The checked-in
 }
 ```
 
-| Key                   | Meaning                                                                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `username`            | GitHub login whose merged PRs are searched; repositories it owns are always excluded.                                                 |
-| `excludeRepositories` | Exact `owner/repo` names to exclude, case-insensitive.                                                                                |
-| `excludeOwners`       | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown. |
-| `minimumStars`        | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                        |
-| `includeRepositories` | Case-insensitive exact `owner/repo` names exempt from the star threshold only, such as official companion repositories.               |
-| `minimumMergedPRs`    | Positive integer; repositories below this count are omitted.                                                                          |
-| `sortBy`              | `weighted` (default), `stars`, `contributions`, or `name`. Numeric sorts are descending, with alphabetical tie-breaks.                |
-| `showDescriptions`    | Include an optional description column (default `false`).                                                                             |
-| `showStars`           | Include live Shields.io star badges (default `true`).                                                                                 |
-| `maxPRLinks`          | Integer from 0 to 100, default `0`. Positive values add a column of individual PR links, highest numbers first.                       |
+| Key                         | Meaning                                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `username`                  | GitHub login whose merged PRs are searched; repositories it owns are always excluded.                                                 |
+| `excludeRepositories`       | Exact `owner/repo` names to exclude, case-insensitive.                                                                                |
+| `excludeOwners`             | Exact user or organisation names to exclude, case-insensitive. Use this for your own organisations or projects you do not want shown. |
+| `minimumStars`              | Non-negative integer. Only repositories with at least this many stars are shown (default `0`).                                        |
+| `includeRepositories`       | Case-insensitive exact `owner/repo` names exempt from the star threshold only, such as official companion repositories.               |
+| `deprioritizedRepositories` | Case-insensitive exact `owner/repo` names to place below all other matching repositories, regardless of sorting mode.                 |
+| `minimumMergedPRs`          | Positive integer; repositories below this count are omitted.                                                                          |
+| `sortBy`                    | `weighted` (default), `stars`, `contributions`, or `name`. Numeric sorts are descending, with alphabetical tie-breaks.                |
+| `showDescriptions`          | Include an optional description column (default `false`).                                                                             |
+| `showStars`                 | Include live Shields.io star badges (default `true`).                                                                                 |
+| `maxPRLinks`                | Integer from 0 to 100, default `0`. Positive values add a column of individual PR links, highest numbers first.                       |
 
 The profile configuration uses a 100-star minimum, with exceptions for
 `Dokploy/website`, `gotenberg/gotenberg.dev`, `xabd/PrivacyScanner` and
-`arduoi/extensions`. Explicit repository and owner exclusions are permanent until
+`arduoi/extensions`, and `gianklug/wearewaylandnow`. Explicit repository and owner exclusions are permanent until
 removed from the config. Low-star repositories need no explicit exclusion unless
 they should stay hidden even after reaching the threshold. Star exceptions cannot
 override ownership, visibility, explicit exclusions or `minimumMergedPRs`.
 Use canonical repository names (after any GitHub rename) for star exceptions.
-Self-promotional PRs are curated via repository exclusions. The generator does
-not attempt to infer ownership of projects mentioned within PRs. Small test and
-bug-report repositories are left to the star threshold rather than listed
-individually.
+Curated lists and resource indexes are retained but placed at the bottom via
+`deprioritizedRepositories`, including listings of your own projects. This
+setting affects ordering only and does not bypass any filters. The generator
+does not attempt to infer the type of contribution or ownership of projects
+mentioned within PRs. Small test and bug-report repositories are left to the
+star threshold rather than listed individually.
 
 The profile shows a total repository and merged PR count, followed by a compact
 Markdown table with repository links, linked merged PR counts and dynamic star
@@ -120,7 +127,8 @@ frequency using `log10(stars + 1) + 2 * log10(mergedPRs + 1)`. The logarithms
 reduce the influence of outliers, and merged PRs receive twice the weight of
 stars in log space. This is a ranking heuristic, not a measure of contribution
 quality. The score is not displayed. Use `stars`, `contributions` or `name` for
-alternative orderings. Remove `previewLimit` from any older custom config.
+alternative orderings. Deprioritized repositories form a separate final tier,
+ordered by the selected sorting method within that tier. Remove `previewLimit` from any older custom config.
 
 [Shields.io star badges](https://shields.io/badges/git-hub-repo-stars) update
 independently of README commits and link to the repository's stargazers. Badge

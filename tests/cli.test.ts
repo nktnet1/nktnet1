@@ -119,6 +119,7 @@ describe("CLI", () => {
     );
     expect(await readFile(readmePath, "utf8")).toBe(after);
     expect(logs(io)).toContain("already up to date");
+    expect(logs(io)).toMatch(/Total time: \d+\.\d{2}s\n/);
   });
   it("logs search and repository progress before the next request and keeps stdout clean", async () => {
     const io = output();
@@ -138,7 +139,9 @@ describe("CLI", () => {
         });
       })
       .mockImplementationOnce(async () => {
-        expect(logs(io)).toContain("  [1/2] 100/101 merged PRs fetched");
+        expect(logs(io)).toMatch(
+          / {2}\[1\/2\] 100\/101 merged PRs fetched \(\d+\.\d{2}s\)\n/,
+        );
         return Response.json({
           total_count: 101,
           incomplete_results: false,
@@ -151,13 +154,18 @@ describe("CLI", () => {
         });
       })
       .mockImplementationOnce(async () => {
-        expect(logs(io)).toContain("  [2/2] 101/101 merged PRs fetched");
+        expect(logs(io)).toMatch(
+          / {2}\[2\/2\] 101\/101 merged PRs fetched \(\d+\.\d{2}s\)\n/,
+        );
         expect(logs(io)).toContain("Fetching metadata for 2 repositories");
         expect(logs(io)).toContain("  [1/2] other/example");
         expect(logs(io)).not.toContain("  [2/2] other/second");
         return metadata();
       })
       .mockImplementationOnce(async () => {
+        expect(logs(io)).toMatch(
+          / {2}\[1\/2\] other\/example \(\d+\.\d{2}s\)\n/,
+        );
         expect(logs(io)).toContain("  [2/2] other/second");
         return Response.json({
           ...(await metadata().json()),
@@ -165,7 +173,11 @@ describe("CLI", () => {
         });
       });
     expect(await run(args("generate"), {}, fetcher, io)).toBe(0);
-    expect(logs(io)).toContain("Rendering 2 matching repositories");
+    expect(logs(io)).toMatch(/ {2}\[2\/2\] other\/second \(\d+\.\d{2}s\)\n/);
+    expect(logs(io)).toContain(
+      "Rendering 2 matching repositories, 101 merged PRs",
+    );
+    expect(logs(io)).toMatch(/Total time: \d+\.\d{2}s\n/);
     expect(logs(io)).toContain("Preview ready");
     expect(io.out).toHaveBeenCalledTimes(1);
     expect(io.out.mock.calls[0][0]).toMatch(/^\*\*2 repositories\*\*/);
@@ -195,6 +207,19 @@ describe("CLI", () => {
       .mockResolvedValueOnce(new Response("forbidden", { status: 403 }));
     expect(await run(args("generate", "--write"), {}, fetcher, io)).toBe(1);
     expect(io.err.mock.calls.flat().join("")).toContain("HTTP 403");
+    expect(await readFile(readmePath, "utf8")).toBe(original);
+  });
+  it("reports elapsed time on failed repository requests without writing", async () => {
+    const io = output();
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response())
+      .mockResolvedValueOnce(new Response("rate limited", { status: 429 }));
+    expect(await run(args("generate", "--write"), {}, fetcher, io)).toBe(1);
+    expect(logs(io)).toMatch(/ {2}\[1\/1\] other\/example \(\d+\.\d{2}s\)\n/);
+    expect(logs(io)).toMatch(/Total time: \d+\.\d{2}s\n/);
+    expect(logs(io)).toContain("HTTP 429");
+    expect(logs(io)).not.toContain("Rendering");
     expect(await readFile(readmePath, "utf8")).toBe(original);
   });
   it("rejects invalid configuration and markers before requesting GitHub", async () => {

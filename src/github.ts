@@ -19,6 +19,7 @@ export const createClient = (
     pages: number,
     fetched: number,
     total: number,
+    elapsedMs: number,
   ) => void,
 ) => {
   const get = async (path: string) => {
@@ -70,12 +71,14 @@ export const createClient = (
         }
         return result;
       };
+      const firstStarted = performance.now();
       const first = await getPage(1);
       const total = first.total_count;
       const items = [...first.items];
       const pages = Math.max(1, Math.ceil(total / pageSize));
-      onPage?.(1, pages, items.length, total);
+      onPage?.(1, pages, items.length, total, performance.now() - firstStarted);
       for (let page = 2; page <= pages; page += 1) {
+        const started = performance.now();
         const next = await getPage(page);
         if (next.total_count !== total) {
           throw new Error(
@@ -83,7 +86,7 @@ export const createClient = (
           );
         }
         items.push(...next.items);
-        onPage?.(page, pages, items.length, total);
+        onPage?.(page, pages, items.length, total, performance.now() - started);
       }
       const keys = new Set(
         items.map(

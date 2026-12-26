@@ -17,6 +17,8 @@ export interface Output {
   err: (message: string) => void;
 }
 
+const duration = (elapsedMs: number) => `${(elapsedMs / 1000).toFixed(2)}s`;
+
 export const run = async (
   argv: string[],
   env: NodeJS.ProcessEnv,
@@ -37,8 +39,10 @@ export const run = async (
       .option("-r, --readme <path>", "Profile README", "README.md");
   const stage = (label: string, detail: string) =>
     io.err(`\n${styleText("cyan", label)} ${detail}\n`);
+  const timing = (elapsedMs: number) =>
+    styleText("gray", `(${duration(elapsedMs)})`);
   const step = (label: string, detail: string) =>
-    io.err(`  ${styleText("gray", label)} ${detail}\n`);
+    io.err(`  ${styleText("gray", label)} ${detail}`);
   paths(
     program
       .command("validate")
@@ -67,53 +71,72 @@ export const run = async (
       false,
     )
     .action(async (options: unknown) => {
-      const parsed = v.parse(OptionsSchema, options);
-      stage("Reading", "configuration and README");
-      const [config, before] = await Promise.all([
-        readConfig(parsed.config),
-        readReadme(parsed.readme),
-      ]);
-      const credentials = v.parse(EnvSchema, env);
-      stage("Searching", `merged pull requests for ${config.username}`);
-      const items = await collect(
-        config,
-        createClient(
-          fetcher,
-          credentials.GH_TOKEN ?? credentials.GITHUB_TOKEN,
-          (page, pages, fetched, total) =>
-            step(
-              `[${page}/${pages}]`,
-              `${fetched}/${total} merged PRs fetched`,
-            ),
-        ),
-        (current, total, name) => {
-          if (current === 1) {
-            stage("Fetching", `metadata for ${total} repositories`);
-          }
-          step(`[${current}/${total}]`, name);
-        },
-      );
-      stage("Rendering", `${items.length} matching repositories`);
-      const markdown = render(config, items);
-      if (parsed.write) {
+      const started = performance.now();
+      try {
+        const parsed = v.parse(OptionsSchema, options);
+        stage("Reading", "configuration and README");
+        const [config, before] = await Promise.all([
+          readConfig(parsed.config),
+          readReadme(parsed.readme),
+        ]);
+        const credentials = v.parse(EnvSchema, env);
+        stage("Searching", `merged pull requests for ${config.username}`);
+        const items = await collect(
+          config,
+          createClient(
+            fetcher,
+            credentials.GH_TOKEN ?? credentials.GITHUB_TOKEN,
+            (page, pages, fetched, total, elapsedMs) => {
+              step(
+                `[${page}/${pages}]`,
+                `${fetched}/${total} merged PRs fetched ${timing(elapsedMs)}\n`,
+              );
+            },
+          ),
+          (current, total, name, elapsedMs) => {
+            if (elapsedMs !== undefined) {
+              io.err(` ${timing(elapsedMs)}\n`);
+              return;
+            }
+            if (current === 1) {
+              stage("Fetching", `metadata for ${total} repositories`);
+            }
+            step(`[${current}/${total}]`, name);
+          },
+        );
+        const totalPRs = items.reduce(
+          (total, item) => total + item.numbers.length,
+          0,
+        );
         stage(
-          "Formatting",
-          `${stripVTControlCharacters(parsed.readme)} with Biome`,
+          "Rendering",
+          `${items.length} matching repositories, ${totalPRs} merged PRs`,
         );
-        const formatted = formatReadme(
-          parsed.readme,
-          replaceSection(before, markdown),
-        );
-        stage("Writing", stripVTControlCharacters(parsed.readme));
-        const changed = await writeReadme(parsed.readme, before, formatted);
+        const markdown = render(config, items);
+        if (parsed.write) {
+          stage(
+            "Formatting",
+            `${stripVTControlCharacters(parsed.readme)} with Biome`,
+          );
+          const formatted = formatReadme(
+            parsed.readme,
+            replaceSection(before, markdown),
+          );
+          stage("Writing", stripVTControlCharacters(parsed.readme));
+          const changed = await writeReadme(parsed.readme, before, formatted);
+          io.err(
+            changed
+              ? `\n${styleText("green", "Updated")} ${items.length} repositories.\n`
+              : `\nREADME already ${styleText("green", "up to date")}.\n`,
+          );
+        } else {
+          io.err(`\n${styleText("green", "Preview ready")}.\n`);
+          io.out(`${markdown}\n`);
+        }
+      } finally {
         io.err(
-          changed
-            ? `\n${styleText("green", "Updated")} ${items.length} repositories.\n\n`
-            : `\nREADME already ${styleText("green", "up to date")}.\n\n`,
+          `\n${styleText("cyan", "Total time:")} ${duration(performance.now() - started)}\n\n`,
         );
-      } else {
-        io.err(`\n${styleText("green", "Preview ready")}.\n\n`);
-        io.out(`${markdown}\n`);
       }
     });
   try {

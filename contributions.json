@@ -1,17 +1,21 @@
 {
   "username": "nktnet1",
-  "excludeRepositories": [
-    "offa/android-foss",
-    "gotenberg/awesome-gotenberg",
-    "gianklug/wearewaylandnow"
-  ],
+  "excludeRepositories": [],
   "excludeOwners": [],
   "minimumStars": 100,
   "includeRepositories": [
     "Dokploy/website",
     "gotenberg/gotenberg.dev",
     "xabd/PrivacyScanner",
-    "arduoi/extensions"
+    "arduoi/extensions",
+    "gianklug/wearewaylandnow"
+  ],
+  "deprioritizedRepositories": [
+    "awesome-selfhosted/awesome-selfhosted-data",
+    "offa/android-foss",
+    "e18e/module-replacements",
+    "gotenberg/awesome-gotenberg",
+    "gianklug/wearewaylandnow"
   ],
   "minimumMergedPRs": 1,
   "sortBy": "weighted",

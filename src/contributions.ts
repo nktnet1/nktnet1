@@ -14,7 +14,12 @@ const weightedScore = ({ repository, numbers }: Contribution) =>
 export const collect = async (
   config: Config,
   client: GitHubClient,
-  onRepository?: (current: number, total: number, name: string) => void,
+  onRepository?: (
+    current: number,
+    total: number,
+    name: string,
+    elapsedMs?: number,
+  ) => void,
 ): Promise<Contribution[]> => {
   const owners = new Set(
     [config.username, ...config.excludeOwners].map((owner) =>
@@ -26,6 +31,9 @@ export const collect = async (
   );
   const included = new Set(
     config.includeRepositories.map((name) => name.toLowerCase()),
+  );
+  const deprioritized = new Set(
+    config.deprioritizedRepositories.map((name) => name.toLowerCase()),
   );
   const allowed = (name: string) =>
     !owners.has(name.toLowerCase().split("/")[0]) &&
@@ -45,7 +53,15 @@ export const collect = async (
   const candidates = [...groups.values()];
   for (const [index, group] of candidates.entries()) {
     onRepository?.(index + 1, candidates.length, group.name);
-    const repository = await client.repository(group.name);
+    const started = performance.now();
+    const repository = await client.repository(group.name).finally(() => {
+      onRepository?.(
+        index + 1,
+        candidates.length,
+        group.name,
+        performance.now() - started,
+      );
+    });
     if (
       repository.private ||
       repository.visibility !== "public" ||
@@ -67,6 +83,12 @@ export const collect = async (
           included.has(item.repository.full_name.toLowerCase())),
     )
     .sort((a, b) => {
+      const priority =
+        Number(deprioritized.has(a.repository.full_name.toLowerCase())) -
+        Number(deprioritized.has(b.repository.full_name.toLowerCase()));
+      if (priority !== 0) {
+        return priority;
+      }
       const alphabetical = a.repository.full_name.localeCompare(
         b.repository.full_name,
         "en",

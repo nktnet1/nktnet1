@@ -124,6 +124,48 @@ describe("collect", () => {
     ]);
   });
 
+  it.each(["weighted", "stars", "contributions", "name"])(
+    "ranks deprioritized repositories last when sorting by %s",
+    async (sortBy) => {
+      const items = await collect(
+        config({
+          ...exclusions,
+          sortBy,
+          deprioritizedRepositories: ["OTHER/ALPHA", "other/BETA"],
+        }),
+        fixture(),
+      );
+      const names = items.map((item) => item.repository.full_name);
+      expect(names.slice(0, 2)).toEqual(
+        sortBy === "contributions" || sortBy === "name"
+          ? ["other/delta", "other/Gamma"]
+          : ["other/Gamma", "other/delta"],
+      );
+      expect(names.slice(2)).toEqual(
+        sortBy === "weighted" || sortBy === "stars"
+          ? ["other/Beta", "other/Alpha"]
+          : ["other/Alpha", "other/Beta"],
+      );
+    },
+  );
+
+  it("keeps star exceptions and exclusions independent of ranking priority", async () => {
+    const items = await collect(
+      config({
+        ...exclusions,
+        minimumStars: 50,
+        includeRepositories: ["other/Alpha", "other/skip"],
+        deprioritizedRepositories: ["other/Alpha", "other/delta", "other/skip"],
+      }),
+      fixture(),
+    );
+    expect(items.map((item) => item.repository.full_name)).toEqual([
+      "other/Beta",
+      "other/Gamma",
+      "other/Alpha",
+    ]);
+  });
+
   it("sorts by contribution count or name, breaking ties alphabetically", async () => {
     const byCount = await collect(
       config({ ...exclusions, sortBy: "contributions" }),
