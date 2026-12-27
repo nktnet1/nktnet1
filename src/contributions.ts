@@ -222,6 +222,9 @@ const plain = (text: string) =>
     );
 const formatCount = new Intl.NumberFormat("en-US");
 
+const renderSummary = (repositories: number, total: number, singular: string) =>
+  `**${formatCount.format(repositories)} external ${repositories === 1 ? "repository" : "repositories"}** &middot; **${formatCount.format(total)} ${singular}${total === 1 ? "" : "s"}**`;
+
 export const languageFor = (config: Config, repository: Repository) =>
   Object.entries(config.languageOverrides).find(
     ([name]) => name.toLowerCase() === repository.full_name.toLowerCase(),
@@ -284,7 +287,12 @@ const renderActivity = (
     const total = rows.reduce((sum, repo) => sum + repo[kind].length, 0);
     const label = kind === "issues" ? "Issues" : "Discussions";
     return [
-      `### ${label} (${formatCount.format(total)})`,
+      `### ${label}`,
+      renderSummary(
+        rows.length,
+        total,
+        kind === "issues" ? "issue" : "discussion",
+      ),
       renderDetails(
         "View repositories",
         [
@@ -371,7 +379,7 @@ export const render = (
     (total, item) => total + item.numbers.length,
     0,
   );
-  const summary = `**${formatCount.format(items.length)} external ${items.length === 1 ? "repository" : "repositories"}** &middot; **${formatCount.format(totalPRs)} merged ${totalPRs === 1 ? "PR" : "PRs"}**`;
+  const summary = renderSummary(items.length, totalPRs, "merged PR");
   const sections = [...pagesLink, "### Pull Requests", summary];
   const [visibleRows, secondaryRows, documentationRows, deprioritizedRows] =
     rowsByPriority;

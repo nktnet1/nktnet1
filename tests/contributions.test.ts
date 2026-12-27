@@ -608,7 +608,9 @@ describe("render", () => {
       },
     ];
     const issues = [
-      "### Issues (2)",
+      "### Issues",
+      "",
+      "**1 external repository** &middot; **2 issues**",
       "",
       "<details>",
       "<summary>View repositories</summary>",
@@ -622,7 +624,9 @@ describe("render", () => {
       "</details>",
     ].join("\n");
     const discussions = [
-      "### Discussions (1)",
+      "### Discussions",
+      "",
+      "**1 external repository** &middot; **1 discussion**",
       "",
       "<details>",
       "<summary>View repositories</summary>",
@@ -672,12 +676,39 @@ describe("render", () => {
       },
     ]);
     expect(both).toContain(
-      "### Issues (1)\n\n<details>\n<summary>View repositories</summary>",
+      "### Issues\n\n**1 external repository** &middot; **1 issue**\n\n<details>\n<summary>View repositories</summary>",
     );
     expect(both).toContain(
-      "### Discussions (2)\n\n<details>\n<summary>View repositories</summary>",
+      "### Discussions\n\n**1 external repository** &middot; **2 discussions**\n\n<details>\n<summary>View repositories</summary>",
     );
     expect(both).not.toContain("/discussions/2");
+  });
+
+  it("formats activity totals and counts only repositories with the relevant activity", () => {
+    const result = render(
+      config({ showStars: false }),
+      [],
+      [
+        {
+          name: "other/issues",
+          issues: Array.from({ length: 1000 }, (_, index) => index + 1),
+          discussions: [1],
+          repository: repository("other/issues"),
+        },
+        {
+          name: "other/discussions",
+          issues: [],
+          discussions: [2, 3],
+          repository: repository("other/discussions"),
+        },
+      ],
+    );
+    expect(result).toContain(
+      "### Issues\n\n**1 external repository** &middot; **1,000 issues**",
+    );
+    expect(result).toContain(
+      "### Discussions\n\n**2 external repositories** &middot; **3 discussions**",
+    );
   });
 
   it("shares repository badge settings and language overrides with both activity tables", () => {
@@ -702,7 +733,9 @@ describe("render", () => {
     const result = render(settings, [], activity);
     for (const label of ["Issues", "Discussions"]) {
       const section = result
-        .split(`### ${label} (2)`)[1]
+        .split(
+          `### ${label}\n\n**2 external repositories** &middot; **2 ${label.toLowerCase()}**`,
+        )[1]
         .split("</details>")[0];
       expect(section).toContain(`| Repository | ${label} | Stars | Language |`);
       expect(section).toContain(

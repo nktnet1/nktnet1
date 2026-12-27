@@ -826,7 +826,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     );
   expect(await run(args("generate"), env, fetcher, io)).toBe(0);
   expect(io.out.mock.calls.flat().join("")).toContain(
-    "### Issues (2)\n\n<details>\n<summary>View repositories</summary>",
+    "### Issues\n\n**2 external repositories** &middot; **2 issues**\n\n<details>\n<summary>View repositories</summary>",
   );
   expect(await readFile(readmePath, "utf8")).toBe(original);
   await expect(
@@ -846,7 +846,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     "**1 external repository** &middot; **1 merged PR**",
   );
   const [prSection, activitySection] = readme.split(
-    "### Issues (2)\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n",
+    "### Issues\n\n**2 external repositories** &middot; **2 issues**\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n",
   );
   expect(prSection).not.toContain("Discussions");
   expect(prSection).not.toContain("Issues");
@@ -857,7 +857,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     "[1](https://github.com/other/example/issues?q=is%3Aissue+author%3Anktnet1)",
   );
   expect(activitySection).toContain(
-    "### Discussions (2)\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n",
+    "### Discussions\n\n**2 external repositories** &middot; **2 discussions**\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n",
   );
   expect(activitySection).toMatch(
     /\| Repository\s*\|\s*Discussions\s*\|\s*Stars\s*\|\s*Language\s*\|/,

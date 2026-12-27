@@ -313,8 +313,9 @@ public external repositories. Both open and closed items are counted. Comments,
 replies, reviews, and unmerged PRs are not counted. The activity collection honours
 owner and repository exclusions but not the minimum stars or merged PR thresholds,
 so repositories with no merged PRs can appear here. Only public repository details and contribution item numbers are published. The README shows separate, collapsed **Issues** and
-**Discussions** tables under headings containing their respective totals. Each
-uses a "View repositories" collapsed summary and linked per-repository counts.
+**Discussions** tables with the same summary format as **Pull Requests**: a
+plain heading followed by the external repository count and contribution total.
+Each uses a "View repositories" collapsed summary and linked per-repository counts.
 The same `showStars`, `showLanguage` and `languageOverrides` settings apply to all
 three contribution tables, including repositories with no qualifying PRs, without
 additional GitHub API requests. Pull Requests has its own heading, and all

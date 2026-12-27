@@ -58,7 +58,9 @@ Interactive view: <https://nktnet1.github.io/nktnet1/>
 
 </details>
 
-### Issues (138)
+### Issues
+
+**73 external repositories** &middot; **138 issues**
 
 <details>
 <summary>View repositories</summary>
@@ -143,7 +145,9 @@ Interactive view: <https://nktnet1.github.io/nktnet1/>
 
 </details>
 
-### Discussions (51)
+### Discussions
+
+**19 external repositories** &middot; **51 discussions**
 
 <details>
 <summary>View repositories</summary>
