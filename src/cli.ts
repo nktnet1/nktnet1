@@ -2,9 +2,8 @@ import { dirname, join } from "node:path";
 import { stripVTControlCharacters, styleText } from "node:util";
 import { Command, CommanderError } from "commander";
 import * as v from "valibot";
-import { collectActivity } from "./activity.ts";
 import { cacheClient, reuseRepositoryRequests } from "./cache.ts";
-import { collect, languageFor, render } from "./contributions.ts";
+import { collect, render } from "./contributions.ts";
 import { createClient } from "./github.ts";
 import { languageStyle } from "./languages.ts";
 import { createProfile, PROFILE_FILENAME, writeProfile } from "./profile.ts";
@@ -119,7 +118,6 @@ export const run = async (
         if (parsed.offline) {
           stage("Offline", "Using cached data only (may be stale)");
         }
-        stage("Searching", `merged pull requests for ${config.username}`);
         const token = credentials.GH_TOKEN ?? credentials.GITHUB_TOKEN;
         const client = createClient(
           fetcher,
@@ -169,152 +167,126 @@ export const run = async (
         const shared = reuseRepositoryRequests(cached, () => {
           repositoryCacheHit = true;
         });
-        const items = await collect(config, shared, (progress) => {
-          switch (progress.kind) {
-            case "skipped":
-              step(
-                "[skip]",
-                `${colour("bold", progress.name)}${separator}${colour("yellow", "Excluded")} ${colour("gray", `(${progress.reason}, metadata skipped)`)}\n    ${metric("PRs", count.format(progress.mergedPRs))}\n`,
-              );
-              break;
-            case "started":
-              repositoryCacheHit = false;
-              if (progress.current === 1) {
-                stage(
-                  "Fetching",
-                  `metadata for ${progress.total} repositories`,
+        const contributionMetrics = (progress: {
+          mergedPRs: number;
+          issues: number;
+          discussions: number;
+        }) => [
+          metric("PRs", count.format(progress.mergedPRs)),
+          ...(config.trackActivity
+            ? [
+                metric("issues", count.format(progress.issues)),
+                metric("discussions", count.format(progress.discussions)),
+              ]
+            : []),
+        ];
+        const { items, activity } = await collect(
+          config,
+          shared,
+          (progress) => {
+            switch (progress.kind) {
+              case "skipped":
+                step(
+                  "[skip]",
+                  `${colour("bold", progress.name)}${separator}${colour("yellow", "Excluded")} ${colour("gray", `(${progress.reason}, metadata skipped)`)}\n    ${contributionMetrics(progress).join(separator)}\n`,
                 );
+                break;
+              case "started":
+                repositoryCacheHit = false;
+                if (progress.current === 1) {
+                  stage(
+                    "Fetching",
+                    `metadata for ${progress.total} ${progress.total === 1 ? "repository" : "repositories"}`,
+                  );
+                }
+                step(
+                  position(progress.current, progress.total),
+                  colour("bold", progress.name),
+                );
+                break;
+              case "failed":
+                io.err(
+                  ` ${timing(progress.elapsedMs)}${separator}${colour("red", "Failed")}\n`,
+                );
+                break;
+              case "completed": {
+                const { decision } = progress;
+                const hasActivity = progress.issues + progress.discussions > 0;
+                const included =
+                  progress.reason === undefined &&
+                  (decision.included || hasActivity);
+                const status = included
+                  ? colour("green", "Included")
+                  : colour("yellow", "Excluded");
+                const explanation =
+                  progress.reason ??
+                  (decision.included
+                    ? decision.reason === "star exception"
+                      ? decision.reason
+                      : undefined
+                    : hasActivity
+                      ? progress.mergedPRs > 0
+                        ? `PRs: ${decision.reason}`
+                        : undefined
+                      : decision.reason);
+                const reason =
+                  explanation === undefined
+                    ? ""
+                    : ` ${colour("gray", `(${explanation})`)}`;
+                const priority =
+                  included && decision.included && progress.priority !== 0
+                    ? `${separator}${colour("magenta", progress.priority === 3 ? "Low priority" : progress.priority === 2 ? "Documentation priority" : "Secondary priority")}`
+                    : "";
+                const alias =
+                  progress.canonicalName !== progress.name
+                    ? ` ${colour("gray", "->")} ${colour("bold", progress.canonicalName)}`
+                    : "";
+                const language = terminalLanguage(progress.language);
+                const details = [
+                  metric("stars", count.format(progress.stars)),
+                  ...contributionMetrics(progress),
+                  ...(progress.mergedPRs > 0
+                    ? [metric("score", progress.score.toFixed(2), "magenta")]
+                    : []),
+                  metric("lang", language, languageStyle(language).terminal),
+                ];
+                const request = repositoryCacheHit
+                  ? colour("gray", "[cache]")
+                  : timing(progress.elapsedMs);
+                io.err(
+                  `${alias} ${request}${separator}${status}${reason}${priority}\n    ${details.join(separator)}\n`,
+                );
+                break;
               }
-              step(
-                position(progress.current, progress.total),
-                colour("bold", progress.name),
-              );
-              break;
-            case "failed":
-              io.err(
-                ` ${timing(progress.elapsedMs)}${separator}${colour("red", "Failed")}\n`,
-              );
-              break;
-            case "completed": {
-              const { decision } = progress;
-              const status = decision.included
-                ? colour("green", "Included")
-                : colour("yellow", "Excluded");
-              const reason =
-                decision.included && decision.reason === "meets thresholds"
-                  ? ""
-                  : ` ${colour("gray", `(${decision.reason})`)}`;
-              const priority =
-                decision.included && progress.priority !== 0
-                  ? `${separator}${colour("magenta", progress.priority === 3 ? "Low priority" : progress.priority === 2 ? "Documentation priority" : "Secondary priority")}`
-                  : "";
-              const alias =
-                progress.canonicalName !== progress.name
-                  ? ` ${colour("gray", "->")} ${colour("bold", progress.canonicalName)}`
-                  : "";
-              const language = terminalLanguage(progress.language);
-              const details = [
-                metric("stars", count.format(progress.stars)),
-                metric("PRs", count.format(progress.mergedPRs)),
-                metric("score", progress.score.toFixed(2), "magenta"),
-                metric("lang", language, languageStyle(language).terminal),
-              ];
-              const request = repositoryCacheHit
-                ? colour("gray", "[cache]")
-                : timing(progress.elapsedMs);
-              io.err(
-                `${alias} ${request}${separator}${status}${reason}${priority}\n    ${details.join(separator)}\n`,
-              );
-              break;
             }
-          }
-        });
+          },
+          (kind) => stage("Searching", `${kind} for ${config.username}`),
+        );
+        const collected = (repositories: number, label: string) =>
+          stage(
+            "Collected",
+            `${count.format(repositories)} ${repositories === 1 ? "repository" : "repositories"} with ${label}`,
+          );
         const totalPRs = items.reduce(
           (total, item) => total + item.numbers.length,
           0,
         );
-        stage(
-          "Rendering",
-          `${colour("cyan", count.format(items.length))} matching repositories, ${colour("cyan", count.format(totalPRs))} merged PRs`,
+        collected(
+          items.length,
+          `merged PRs (${count.format(totalPRs)} merged ${totalPRs === 1 ? "PR" : "PRs"})`,
         );
+        if (activity !== undefined) {
+          for (const kind of ["issues", "discussions"] as const) {
+            collected(
+              activity.filter((repo) => repo[kind].length > 0).length,
+              kind,
+            );
+          }
+        }
         if (parsed.write && items.length === 0 && !parsed.allowEmpty) {
           throw new Error(
             "No matching contributions. README was not updated. Check token access and filters, retry with --refresh, or use --allow-empty if intentional.",
           );
-        }
-        let activity: Awaited<ReturnType<typeof collectActivity>> | undefined;
-        if (config.trackActivity) {
-          activity = await collectActivity(
-            config,
-            shared,
-            (kind) => {
-              stage("Searching", `authored ${kind} for ${config.username}`);
-            },
-            (progress) => {
-              switch (progress.kind) {
-                case "skipped":
-                  step(
-                    "[skip]",
-                    `${colour("bold", progress.name)}${separator}${colour("yellow", "Excluded")} ${colour("gray", `(${progress.reason}, metadata skipped)`)}\n    ${metric("issues", count.format(progress.issues))}${separator}${metric("discussions", count.format(progress.discussions))}\n`,
-                  );
-                  break;
-                case "started":
-                  repositoryCacheHit = false;
-                  if (progress.current === 1) {
-                    stage(
-                      "Fetching",
-                      `activity metadata for ${progress.total} repositories`,
-                    );
-                  }
-                  step(
-                    position(progress.current, progress.total),
-                    colour("bold", progress.name),
-                  );
-                  break;
-                case "failed":
-                  io.err(
-                    ` ${timing(progress.elapsedMs)}${separator}${colour("red", "Failed")}\n`,
-                  );
-                  break;
-                case "completed": {
-                  const { repository, reason } = progress;
-                  const status =
-                    reason === undefined
-                      ? colour("green", "Included")
-                      : `${colour("yellow", "Excluded")} ${colour("gray", `(${reason})`)}`;
-                  const alias =
-                    repository.full_name !== progress.name
-                      ? ` ${colour("gray", "->")} ${colour("bold", repository.full_name)}`
-                      : "";
-                  const language = terminalLanguage(
-                    languageFor(config, repository),
-                  );
-                  const details = [
-                    metric("stars", count.format(repository.stargazers_count)),
-                    metric("issues", count.format(progress.issues)),
-                    metric("discussions", count.format(progress.discussions)),
-                    metric("lang", language, languageStyle(language).terminal),
-                  ];
-                  const request = repositoryCacheHit
-                    ? colour("gray", "[cache]")
-                    : timing(progress.elapsedMs);
-                  io.err(
-                    `${alias} ${request}${separator}${status}\n    ${details.join(separator)}\n`,
-                  );
-                  break;
-                }
-              }
-            },
-          );
-          for (const kind of ["issues", "discussions"] as const) {
-            const repositories = activity.filter(
-              (repo) => repo[kind].length > 0,
-            ).length;
-            stage(
-              "Collected",
-              `${count.format(repositories)} ${repositories === 1 ? "repository" : "repositories"} with ${kind}`,
-            );
-          }
         }
         const markdown = render(config, items, activity);
         if (parsed.write) {

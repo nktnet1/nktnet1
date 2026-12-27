@@ -1,11 +1,27 @@
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
-import { collect, render } from "../src/contributions.ts";
+import { collect as collectAll, render } from "../src/contributions.ts";
 import type { GitHubClient } from "../src/github.ts";
-import { ConfigSchema, type Repository } from "../src/schemas.ts";
+import { type Config, ConfigSchema, type Repository } from "../src/schemas.ts";
 
 const config = (overrides: Record<string, unknown> = {}) =>
   v.parse(ConfigSchema, { username: "nktnet1", ...overrides });
+const collect = async (
+  config: Config,
+  client: Pick<GitHubClient, "search" | "repository">,
+) => {
+  const searchIssues = vi.fn();
+  const searchDiscussions = vi.fn();
+  const result = await collectAll(config, {
+    ...client,
+    searchIssues,
+    searchDiscussions,
+  });
+  expect(searchIssues).not.toHaveBeenCalled();
+  expect(searchDiscussions).not.toHaveBeenCalled();
+  expect(result.activity).toBeUndefined();
+  return result.items;
+};
 const repository = (
   name: string,
   stars = 0,

@@ -463,7 +463,7 @@ describe("CLI", () => {
       / {2}\[2\/2\] other\/second \(\d+\.\d{2}s\) \| Included\n {4}stars: 10 \| PRs: 1 \| score: 1\.64 \| lang: TypeScript\n/,
     );
     expect(logs(io)).toContain(
-      "Rendering 2 matching repositories, 101 merged PRs",
+      "Collected 2 repositories with merged PRs (101 merged PRs)",
     );
     expect(logs(io)).toMatch(/Total time: \d+\.\d{2}s\n/);
     expect(logs(io)).toContain("Preview ready");
@@ -604,7 +604,9 @@ describe("CLI", () => {
     );
     expect(log).toContain("other/curated [cache] | Included (star exception)");
     expect(log).toMatch(/other\/private .* \| Excluded \(not public\)/);
-    expect(log).toContain("Rendering 1 matching repositories, 2 merged PRs");
+    expect(log).toContain(
+      "Collected 1 repository with merged PRs (2 merged PRs)",
+    );
     expect(io.out.mock.calls.flat().join("")).toContain(
       "**1 external repository**",
     );
@@ -672,7 +674,7 @@ describe("CLI", () => {
     );
     expect(logs(io)).toMatch(/Total time: \d+\.\d{2}s\n/);
     expect(logs(io)).toContain("HTTP 429");
-    expect(logs(io)).not.toContain("Rendering");
+    expect(logs(io)).not.toContain("Collected");
     expect(await readFile(readmePath, "utf8")).toBe(original);
   });
   it("previews empty results but requires explicit permission to replace the README", async () => {
@@ -754,7 +756,9 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
   );
   const io = output();
   const env = { GH_TOKEN: "token" };
-  const fetcher = fetchFixture()
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(response())
     .mockResolvedValueOnce(
       Response.json({
         total_count: 2,
@@ -798,11 +802,17 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
       }),
     )
     .mockImplementationOnce(async () => {
-      expect(logs(io)).toContain(
-        "Fetching activity metadata for 3 repositories",
+      expect(logs(io)).toMatch(
+        /Searching merged pull requests[\s\S]*Searching authored issues[\s\S]*Searching authored discussions[\s\S]*Fetching metadata for 3 repositories/,
       );
-      expect(logs(io)).toContain(
-        "  [1/3] other/example [cache] | Included\n    stars: 10 | issues: 1 | discussions: 1 | lang: TypeScript\n",
+      expect(logs(io)).toContain("  [1/3] other/example");
+      expect(logs(io)).not.toContain("  [2/3] other/issue-only");
+      return metadata();
+    })
+    .mockImplementationOnce(async () => {
+      expect(logs(io)).toContain("Fetching metadata for 3 repositories");
+      expect(logs(io)).toMatch(
+        / {2}\[1\/3\] other\/example \(\d+\.\d{2}s\) \| Included\n {4}stars: 10 \| PRs: 1 \| issues: 1 \| discussions: 1 \| score: 1\.64 \| lang: TypeScript\n/,
       );
       expect(logs(io)).toContain("  [2/3] other/issue-only");
       expect(logs(io)).not.toContain("  [3/3] other/discussion-only");
@@ -823,7 +833,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     })
     .mockImplementationOnce(async () => {
       expect(logs(io)).toMatch(
-        / {2}\[2\/3\] other\/issue-only \(\d+\.\d{2}s\) \| Included\n {4}stars: 0 \| issues: 1 \| discussions: 0 \| lang: Rust\n/,
+        / {2}\[2\/3\] other\/issue-only \(\d+\.\d{2}s\) \| Included\n {4}stars: 0 \| PRs: 0 \| issues: 1 \| discussions: 0 \| lang: Rust\n/,
       );
       expect(logs(io)).toContain("  [3/3] other/discussion-only");
       return Response.json({
@@ -838,7 +848,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     });
   expect(await run(args("generate"), env, fetcher, io)).toBe(0);
   expect(logs(io)).toMatch(
-    / {2}\[3\/3\] other\/discussion-only \(\d+\.\d{2}s\) \| Included\n {4}stars: 42 \| issues: 0 \| discussions: 1 \| lang: Go\n/,
+    / {2}\[3\/3\] other\/discussion-only \(\d+\.\d{2}s\) \| Included\n {4}stars: 42 \| PRs: 0 \| issues: 0 \| discussions: 1 \| lang: Go\n/,
   );
   expect(io.out.mock.calls.flat().join("")).toContain(
     "### Issues\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n**2 external repositories** &middot; **2 issues**",
@@ -924,6 +934,16 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
   expect(data.repositories).toHaveLength(1);
   expect(data.repositories[0].mergedPRs).toBe(1);
   expect(fetcher).toHaveBeenCalledTimes(6);
+  expect(
+    fetcher.mock.calls.map(([url]) => new URL(String(url)).pathname),
+  ).toEqual([
+    "/search/issues",
+    "/search/issues",
+    "/graphql",
+    "/repos/other/example",
+    "/repos/other/issue-only",
+    "/repos/other/discussion-only",
+  ]);
   expect(logs(io)).toContain("Collected 2 repositories with issues");
   expect(logs(io)).toContain("Collected 2 repositories with discussions");
   expect(logs(io)).toMatch(
@@ -983,28 +1003,6 @@ it.each([
       )
       .mockResolvedValueOnce(
         Response.json({
-          full_name: "other/canonical",
-          private: false,
-          visibility: "public",
-          description: null,
-          stargazers_count: 100,
-          language: "Go",
-          topics: [],
-        }),
-      )
-      .mockResolvedValueOnce(
-        Response.json({
-          full_name: "other/small",
-          private: false,
-          visibility: "public",
-          description: null,
-          stargazers_count: 0,
-          language: "Rust",
-          topics: [],
-        }),
-      )
-      .mockResolvedValueOnce(
-        Response.json({
           total_count: 2,
           incomplete_results: false,
           items: [
@@ -1037,16 +1035,43 @@ it.each([
             },
           },
         }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          full_name: "other/canonical",
+          private: false,
+          visibility: "public",
+          description: null,
+          stargazers_count: 100,
+          language: "Go",
+          topics: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          full_name: "other/small",
+          private: false,
+          visibility: "public",
+          description: null,
+          stargazers_count: 0,
+          language: "Rust",
+          topics: [],
+        }),
       );
+    const io = output();
     expect(
       await run(
         args("generate", "--write", ...flags),
         { GH_TOKEN: "token" },
         fetcher,
-        output(),
+        io,
       ),
     ).toBe(0);
     expect(fetcher).toHaveBeenCalledTimes(5);
+    expect(logs(io)).toMatch(
+      /other\/small \(\d+\.\d{2}s\) \| Included \(PRs: below 100 star minimum\)/,
+    );
+    expect(logs(io)).toContain("other/canonical [cache] | Included");
     expect(
       fetcher.mock.calls
         .map(([url]) => String(url))
@@ -1090,7 +1115,9 @@ it("logs skipped, renamed and failed activity repository metadata requests", asy
     }),
   );
   const io = output();
-  const fetcher = fetchFixture()
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(response())
     .mockResolvedValueOnce(
       Response.json({
         total_count: 3,
@@ -1112,6 +1139,7 @@ it("logs skipped, renamed and failed activity repository metadata requests", asy
         },
       }),
     )
+    .mockResolvedValueOnce(metadata())
     .mockResolvedValueOnce(
       Response.json({
         ...(await metadata().json()),
@@ -1123,13 +1151,13 @@ it("logs skipped, renamed and failed activity repository metadata requests", asy
     1,
   );
   expect(logs(io)).toContain(
-    "  [skip] skiporg/repo | Excluded (excluded owner, metadata skipped)\n    issues: 1 | discussions: 0\n",
+    "  [skip] skiporg/repo | Excluded (excluded owner, metadata skipped)\n    PRs: 0 | issues: 1 | discussions: 0\n",
   );
   expect(logs(io)).toMatch(
-    / {2}\[1\/2\] old\/alias -> skiporg\/canonical \(\d+\.\d{2}s\) \| Excluded \(excluded owner\)\n/,
+    / {2}\[2\/3\] old\/alias -> skiporg\/canonical \(\d+\.\d{2}s\) \| Excluded \(excluded owner\)\n/,
   );
   expect(logs(io)).toMatch(
-    / {2}\[2\/2\] other\/failure \(\d+\.\d{2}s\) \| Failed\n/,
+    / {2}\[3\/3\] other\/failure \(\d+\.\d{2}s\) \| Failed\n/,
   );
   expect(fetcher).toHaveBeenCalledTimes(6);
   expect(io.out).not.toHaveBeenCalled();
@@ -1142,7 +1170,9 @@ it("does not overwrite either artifact when activity collection fails", async ()
   );
   const path = join(directory, "contributions-data.json");
   await writeFile(path, "old snapshot");
-  const fetcher = fetchFixture()
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(response())
     .mockResolvedValueOnce(
       Response.json({ total_count: 0, incomplete_results: false, items: [] }),
     )
@@ -1153,6 +1183,8 @@ it("does not overwrite either artifact when activity collection fails", async ()
   ).toBe(1);
   expect(await readFile(readmePath, "utf8")).toBe(original);
   expect(await readFile(path, "utf8")).toBe("old snapshot");
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(logs(io)).not.toContain("Fetching metadata");
 });
 
 it.skipIf(process.platform === "win32")(

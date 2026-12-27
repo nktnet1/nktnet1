@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import * as v from "valibot";
-import type { CollectedActivity } from "./activity.ts";
-import { type Contribution, languageFor } from "./contributions.ts";
+import {
+  type CollectedActivity,
+  type Contribution,
+  languageFor,
+} from "./contributions.ts";
 import { expandEmojiShortcodes } from "./emoji.ts";
 import {
   type Config,

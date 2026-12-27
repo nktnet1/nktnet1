@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
-import { collectActivity } from "../src/activity.ts";
+import { collect } from "../src/contributions.ts";
 import { ConfigSchema, type Repository } from "../src/schemas.ts";
 
 const item = (repository_url: string, number: number) => ({
@@ -25,12 +25,14 @@ describe("Other activity collection", () => {
   it("groups independently of PR filters, deduplicates renamed repositories, and checks public visibility and exclusions", async () => {
     const config = v.parse(ConfigSchema, {
       username: "example",
+      trackActivity: true,
       minimumStars: 100,
       minimumMergedPRs: 5,
       excludeOwners: ["skiporg"],
       excludeRepositories: ["other/skip"],
     });
     const client = {
+      search: vi.fn().mockResolvedValue([]),
       searchIssues: vi
         .fn()
         .mockResolvedValue([
@@ -74,7 +76,7 @@ describe("Other activity collection", () => {
         }
       }),
     };
-    expect(await collectActivity(config, client)).toEqual([
+    expect((await collect(config, client)).activity).toEqual([
       {
         name: "other/Beta",
         repository: repository("other/Beta"),
@@ -110,15 +112,17 @@ describe("Other activity collection", () => {
   it("emits failed repository progress and propagates the original error", async () => {
     const error = new Error("metadata failed");
     const client = {
+      search: vi.fn().mockResolvedValue([]),
       searchIssues: vi.fn().mockResolvedValue([item("other/repo", 1)]),
       searchDiscussions: vi.fn().mockResolvedValue([]),
       repository: vi.fn().mockRejectedValue(error),
     };
-    const config = v.parse(ConfigSchema, { username: "example" });
+    const config = v.parse(ConfigSchema, {
+      username: "example",
+      trackActivity: true,
+    });
     const onRepository = vi.fn();
-    await expect(
-      collectActivity(config, client, undefined, onRepository),
-    ).rejects.toBe(error);
+    await expect(collect(config, client, onRepository)).rejects.toBe(error);
     expect(onRepository.mock.calls).toEqual([
       [{ kind: "started", name: "other/repo", current: 1, total: 1 }],
       [
@@ -131,20 +135,21 @@ describe("Other activity collection", () => {
         },
       ],
     ]);
-    await expect(collectActivity(config, client)).rejects.toBe(error);
+    await expect(collect(config, client)).rejects.toBe(error);
   });
   it("returns an empty list only after successful empty searches", async () => {
     const client = {
+      search: vi.fn().mockResolvedValue([]),
       searchIssues: vi.fn().mockResolvedValue([]),
       searchDiscussions: vi.fn().mockResolvedValue([]),
       repository: vi.fn(),
     };
     expect(
-      await collectActivity(
-        v.parse(ConfigSchema, { username: "example" }),
+      await collect(
+        v.parse(ConfigSchema, { username: "example", trackActivity: true }),
         client,
       ),
-    ).toEqual([]);
+    ).toEqual({ items: [], activity: [] });
     expect(client.repository).not.toHaveBeenCalled();
   });
 });

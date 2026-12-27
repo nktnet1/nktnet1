@@ -1,15 +1,30 @@
 import { stripVTControlCharacters } from "node:util";
-import type { CollectedActivity } from "./activity.ts";
 import { expandEmojiShortcodes } from "./emoji.ts";
 import type { GitHubClient } from "./github.ts";
 import { languageStyle } from "./languages.ts";
 import { activityRows, activityUrl } from "./repository-view.ts";
-import type { Config, Repository } from "./schemas.ts";
+import type { Activity, Config, PullRequest, Repository } from "./schemas.ts";
 
 export interface Contribution {
   repository: Repository;
   numbers: number[];
 }
+
+type ActivityEntry = Omit<Activity[number], "metadata">;
+export type CollectedActivity = (ActivityEntry & { repository: Repository })[];
+
+type Group = ActivityEntry & { numbers: number[] };
+type CanonicalGroup = Group & { repository: Repository };
+type SearchKind =
+  "merged pull requests" | "authored issues" | "authored discussions";
+
+const counts = (group: Group) => ({
+  mergedPRs: group.numbers.length,
+  issues: group.issues.length,
+  discussions: group.discussions.length,
+});
+const mergeNumbers = (existing: number[], incoming: number[]) =>
+  [...new Set([...existing, ...incoming])].sort((a, b) => b - a);
 
 const weightedScore = ({ repository, numbers }: Contribution) =>
   Math.log10(repository.stargazers_count + 1) +
@@ -47,26 +62,35 @@ const createPriorityLookup = (config: Config) => {
 type RequestProgress = { current: number; total: number; name: string };
 
 export type RepositoryProgress =
-  | { kind: "skipped"; name: string; mergedPRs: number; reason: string }
+  | (ReturnType<typeof counts> & {
+      kind: "skipped";
+      name: string;
+      reason: string;
+    })
   | (RequestProgress & { kind: "started" })
   | (RequestProgress & { kind: "failed"; elapsedMs: number })
-  | (RequestProgress & {
-      kind: "completed";
-      elapsedMs: number;
-      canonicalName: string;
-      stars: number;
-      language: string | null;
-      mergedPRs: number;
-      score: number;
-      decision: Decision;
-      priority: Priority;
-    });
+  | (RequestProgress &
+      ReturnType<typeof counts> & {
+        kind: "completed";
+        elapsedMs: number;
+        canonicalName: string;
+        stars: number;
+        language: string | null;
+        score: number;
+        reason: string | undefined;
+        decision: Decision;
+        priority: Priority;
+      });
 
 export const collect = async (
   config: Config,
-  client: Pick<GitHubClient, "search" | "repository">,
+  client: GitHubClient,
   onRepository?: (progress: RepositoryProgress) => void,
-): Promise<Contribution[]> => {
+  onSearch?: (kind: SearchKind) => void,
+): Promise<{
+  items: Contribution[];
+  activity: CollectedActivity | undefined;
+}> => {
   const owner = config.username.toLowerCase();
   const owners = new Set(
     config.excludeOwners.map((name) => name.toLowerCase()),
@@ -110,15 +134,32 @@ export const collect = async (
       reason: `below ${config.minimumStars} star minimum`,
     };
   };
-  const groups = new Map<string, { name: string; numbers: number[] }>();
-  for (const pr of await client.search(config.username)) {
-    const name = pr.repository_url;
-    const key = name.toLowerCase();
-    const group = groups.get(key) ?? { name, numbers: [] };
-    group.numbers.push(pr.number);
-    groups.set(key, group);
+  const groups = new Map<string, Group>();
+  const add = (
+    items: PullRequest[],
+    kind: "numbers" | "issues" | "discussions",
+  ) => {
+    for (const { repository_url: name, number } of items) {
+      const key = name.toLowerCase();
+      const group = groups.get(key) ?? {
+        name,
+        numbers: [],
+        issues: [],
+        discussions: [],
+      };
+      group[kind].push(number);
+      groups.set(key, group);
+    }
+  };
+  onSearch?.("merged pull requests");
+  add(await client.search(config.username), "numbers");
+  if (config.trackActivity) {
+    onSearch?.("authored issues");
+    add(await client.searchIssues(config.username), "issues");
+    onSearch?.("authored discussions");
+    add(await client.searchDiscussions(config.username), "discussions");
   }
-  const canonical = new Map<string, Contribution>();
+  const canonical = new Map<string, CanonicalGroup>();
   const candidates = [...groups.values()].filter((group) => {
     const reason = exclusionReason(group.name);
     if (reason === undefined) {
@@ -127,7 +168,7 @@ export const collect = async (
     onRepository?.({
       kind: "skipped",
       name: group.name,
-      mergedPRs: group.numbers.length,
+      ...counts(group),
       reason,
     });
     return false;
@@ -152,14 +193,18 @@ export const collect = async (
       });
     const elapsedMs = performance.now() - started;
     const key = repository.full_name.toLowerCase();
-    const numbers = [
-      ...new Set([...(canonical.get(key)?.numbers ?? []), ...group.numbers]),
-    ].sort((a, b) => b - a);
-    const item = { repository, numbers };
     const reason =
       repository.private || repository.visibility !== "public"
         ? "not public"
         : exclusionReason(repository.full_name);
+    const existing = canonical.get(key);
+    const item = {
+      name: repository.full_name,
+      repository: existing?.repository ?? repository,
+      numbers: mergeNumbers(existing?.numbers ?? [], group.numbers),
+      issues: mergeNumbers(existing?.issues ?? [], group.issues),
+      discussions: mergeNumbers(existing?.discussions ?? [], group.discussions),
+    };
     if (reason === undefined) {
       canonical.set(key, item);
     }
@@ -168,20 +213,20 @@ export const collect = async (
       ...progress,
       elapsedMs,
       canonicalName: repository.full_name,
-      stars: repository.stargazers_count,
-      language: languageFor(config, repository),
-      mergedPRs: numbers.length,
+      stars: item.repository.stargazers_count,
+      language: languageFor(config, item.repository),
+      ...counts(item),
       score: weightedScore(item),
-      decision:
-        reason === undefined
-          ? thresholdDecision(item)
-          : { included: false, reason },
+      reason,
+      decision: thresholdDecision(item),
       priority: priorityFor(key),
     });
   }
-  // Renamed repositories can share PRs, so evaluate thresholds on the final groups.
-  return [...canonical.values()]
+  // Renamed repositories can share contributions, so evaluate thresholds on the final groups.
+  const collected = [...canonical.values()];
+  const items = collected
     .filter((item) => thresholdDecision(item).included)
+    .map(({ repository, numbers }) => ({ repository, numbers }))
     .sort((a, b) => {
       const priority =
         priorityFor(a.repository.full_name) -
@@ -208,6 +253,26 @@ export const collect = async (
           return alphabetical;
       }
     });
+  const activity = config.trackActivity
+    ? collected
+        .filter(
+          ({ issues, discussions }) => issues.length + discussions.length > 0,
+        )
+        .map(({ name, repository, issues, discussions }) => ({
+          name,
+          repository,
+          issues,
+          discussions,
+        }))
+        .sort(
+          (a, b) =>
+            b.issues.length +
+              b.discussions.length -
+              a.issues.length -
+              a.discussions.length || a.name.localeCompare(b.name),
+        )
+    : undefined;
+  return { items, activity };
 };
 
 // Encode punctuation as entities so API-supplied descriptions cannot introduce

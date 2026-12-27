@@ -62,13 +62,14 @@ APIs and `util.styleText`, with Commander and Valibot.
 
    Progress is written to stderr as search pages and repository metadata are
    fetched, with elapsed times for live search pages and repository requests.
-   When tracking other activity, issues and discussions each have their own
-   search progress and collected repository count, with a shared repository
-   metadata progress stage after the searches.
+   All enabled searches (merged PRs, authored issues and authored discussions)
+   complete before a single metadata stage for their combined repository list.
+   Each search has its own page progress and collected repository count.
    Each repository has a heading with its status and an indented line of metrics:
    stars, contribution counts and primary language, plus a weighted score for PRs.
-   Reasons are shown for exclusions and star exceptions only, with separate markers
-   for secondary, documentation and low priority in PR progress.
+   Reasons are shown for exclusions and star exceptions, with separate markers
+   for secondary, documentation and low priority in PR progress. A repository
+   that fails PR thresholds may still be included for its issues or discussions.
    Progress counters align, repository names are emphasised, and metric values
    and statuses use selective colour on supported terminals.
    Repositories excluded by name or owner before fetching are marked as skipped
