@@ -71,7 +71,7 @@ describe("Static contribution site", () => {
     await expect
       .element(
         page.getByRole("heading", {
-          name: "External Open Source Contributions",
+          name: "External Contributions",
         }),
       )
       .toBeVisible();
@@ -155,7 +155,7 @@ describe("Static contribution site", () => {
         const languages = page.getByRole("button", { name: "Languages" });
         const status = page.getByRole("status");
         const section = page.getByRole("region", {
-          name: "External open source contributions table",
+          name: "External contributions table",
         });
         const bottomOfControls = () =>
           Math.max(
@@ -373,7 +373,7 @@ describe("Static contribution site", () => {
             return { left, width };
           });
         const section = page.getByRole("region", {
-          name: "External open source contributions table",
+          name: "External contributions table",
         });
         const scrollWidth = section.element().scrollWidth;
         const collapsed = columnBounds();

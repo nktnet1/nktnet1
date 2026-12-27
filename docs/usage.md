@@ -16,7 +16,7 @@ APIs and `util.styleText`, with Commander and Valibot.
    ```markdown
    <!-- Open source contributions are generated automatically. See docs/usage.md for configuration. -->
 
-   ## External Open Source Contributions
+   ## External Contributions
 
    <!-- contributions:start -->
    *Not generated yet.*
@@ -300,11 +300,11 @@ TanStack Table and Tailwind CSS. It consumes the validated
 Only the built `dist/` directory is deployed. No Jekyll, Ruby, server, runtime
 GitHub token or browser-side GitHub API requests are needed.
 
-The site labels the list as external open source contributions and explains that
+The site labels the list as external contributions and explains that
 only public repositories owned by others are included. The generated README
 summary also identifies the repositories as external. The README heading is
 outside the generation markers; to use the same heading as the site, change it
-manually to `## External Open Source Contributions`.
+manually to `## External Contributions`.
 
 ### Other activity
 

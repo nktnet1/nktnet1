@@ -437,7 +437,7 @@ export const App = ({ profile }: { profile: Profile }) => {
         className="overflow-x-auto rounded-lg border border-line bg-panel focus-visible:outline-2 focus-visible:outline-offset-2"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard access to scrollable table.
         tabIndex={0}
-        aria-label="External open source contributions table"
+        aria-label="External contributions table"
       >
         <table className="w-full border-collapse text-left text-sm">
           <thead className="bg-subtle text-muted">
@@ -583,7 +583,7 @@ export const App = ({ profile }: { profile: Profile }) => {
             @{profile.username}
           </a>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-            External Open Source Contributions
+            External Contributions
           </h1>
           <p className="mt-2 text-sm text-muted">
             <strong className="text-ink">{count.format(total)}</strong>{" "}

@@ -1,6 +1,6 @@
 <!-- Open source contributions are generated automatically. See docs/usage.md for configuration. -->
 
-## External Open Source Contributions
+## External Contributions
 
 <!-- contributions:start -->
 Interactive view: <https://nktnet1.github.io/nktnet1/>
