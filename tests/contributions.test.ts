@@ -610,12 +610,12 @@ describe("render", () => {
     const issues = [
       "### Issues",
       "",
-      "**1 external repository** &middot; **2 issues**",
-      "",
       "<details>",
       "<summary>View repositories</summary>",
       "",
       "<br>",
+      "",
+      "**1 external repository** &middot; **2 issues**",
       "",
       "| Repository | Issues |",
       "| :--- | ---: |",
@@ -626,12 +626,12 @@ describe("render", () => {
     const discussions = [
       "### Discussions",
       "",
-      "**1 external repository** &middot; **1 discussion**",
-      "",
       "<details>",
       "<summary>View repositories</summary>",
       "",
       "<br>",
+      "",
+      "**1 external repository** &middot; **1 discussion**",
       "",
       "| Repository | Discussions |",
       "| :--- | ---: |",
@@ -676,10 +676,10 @@ describe("render", () => {
       },
     ]);
     expect(both).toContain(
-      "### Issues\n\n**1 external repository** &middot; **1 issue**\n\n<details>\n<summary>View repositories</summary>",
+      "### Issues\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n**1 external repository** &middot; **1 issue**\n\n| Repository | Issues |",
     );
     expect(both).toContain(
-      "### Discussions\n\n**1 external repository** &middot; **2 discussions**\n\n<details>\n<summary>View repositories</summary>",
+      "### Discussions\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n**1 external repository** &middot; **2 discussions**\n\n| Repository | Discussions |",
     );
     expect(both).not.toContain("/discussions/2");
   });
@@ -704,10 +704,10 @@ describe("render", () => {
       ],
     );
     expect(result).toContain(
-      "### Issues\n\n**1 external repository** &middot; **1,000 issues**",
+      "### Issues\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n**1 external repository** &middot; **1,000 issues**",
     );
     expect(result).toContain(
-      "### Discussions\n\n**2 external repositories** &middot; **3 discussions**",
+      "### Discussions\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n**2 external repositories** &middot; **3 discussions**",
     );
   });
 
@@ -734,7 +734,7 @@ describe("render", () => {
     for (const label of ["Issues", "Discussions"]) {
       const section = result
         .split(
-          `### ${label}\n\n**2 external repositories** &middot; **2 ${label.toLowerCase()}**`,
+          `### ${label}\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n**2 external repositories** &middot; **2 ${label.toLowerCase()}**`,
         )[1]
         .split("</details>")[0];
       expect(section).toContain(`| Repository | ${label} | Stars | Language |`);

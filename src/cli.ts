@@ -119,10 +119,15 @@ export const run = async (
         const client = createClient(
           fetcher,
           token,
-          (page, pages, fetched, total, elapsedMs) => {
+          (kind, page, pages, fetched, total, elapsedMs) => {
+            const label = {
+              pr: "merged PRs",
+              issue: "issues",
+              discussion: "discussions",
+            }[kind];
             step(
               position(page, pages),
-              `${colour("cyan", `${count.format(fetched)}/${count.format(total)}`)} merged PRs fetched ${timing(elapsedMs)}\n`,
+              `${colour("cyan", `${count.format(fetched)}/${count.format(total)}`)} ${label} fetched ${timing(elapsedMs)}\n`,
             );
           },
           (attempt, delayMs, reason) => {
@@ -239,15 +244,18 @@ export const run = async (
         }
         let activity: Awaited<ReturnType<typeof collectActivity>> | undefined;
         if (config.trackActivity) {
-          stage(
-            "Searching",
-            `authored issues and discussions for ${config.username}`,
-          );
-          activity = await collectActivity(config, shared);
-          stage(
-            "Collected",
-            `${count.format(activity.length)} repositories with other activity`,
-          );
+          activity = await collectActivity(config, shared, (kind) => {
+            stage("Searching", `authored ${kind} for ${config.username}`);
+          });
+          for (const kind of ["issues", "discussions"] as const) {
+            const repositories = activity.filter(
+              (repo) => repo[kind].length > 0,
+            ).length;
+            stage(
+              "Collected",
+              `${count.format(repositories)} ${repositories === 1 ? "repository" : "repositories"} with ${kind}`,
+            );
+          }
         }
         const markdown = render(config, items, activity);
         if (parsed.write) {

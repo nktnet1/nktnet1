@@ -12,6 +12,7 @@ export const collectActivity = async (
     GitHubClient,
     "searchIssues" | "searchDiscussions" | "repository"
   >,
+  onSearch?: (kind: ActivityKind) => void,
 ): Promise<CollectedActivity> => {
   const owners = new Set(
     [config.username, ...config.excludeOwners].map((name) =>
@@ -37,7 +38,9 @@ export const collectActivity = async (
       groups.set(key, group);
     }
   };
+  onSearch?.("issues");
   add(await client.searchIssues(config.username), "issues");
+  onSearch?.("discussions");
   add(await client.searchDiscussions(config.username), "discussions");
 
   // Recheck visibility and exclusions after resolving renamed repositories.

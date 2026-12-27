@@ -66,10 +66,13 @@ const isTransient = (error: unknown) =>
   error instanceof TypeError ||
   (error instanceof DOMException && error.name === "TimeoutError");
 
+type SearchKind = "pr" | "issue" | "discussion";
+
 export const createClient = (
   fetcher: typeof fetch,
   token?: string,
   onPage?: (
+    kind: SearchKind,
     page: number,
     pages: number,
     fetched: number,
@@ -163,9 +166,14 @@ export const createClient = (
     const total = first.total_count;
     const items = [...first.items];
     const pages = Math.max(1, Math.ceil(total / pageSize));
-    if (kind === "pr") {
-      onPage?.(1, pages, items.length, total, performance.now() - firstStarted);
-    }
+    onPage?.(
+      kind,
+      1,
+      pages,
+      items.length,
+      total,
+      performance.now() - firstStarted,
+    );
     for (let page = 2; page <= pages; page += 1) {
       const started = performance.now();
       const next = await getPage(page);
@@ -175,9 +183,14 @@ export const createClient = (
         );
       }
       items.push(...next.items);
-      if (kind === "pr") {
-        onPage?.(page, pages, items.length, total, performance.now() - started);
-      }
+      onPage?.(
+        kind,
+        page,
+        pages,
+        items.length,
+        total,
+        performance.now() - started,
+      );
     }
     const keys = new Set(
       items.map(
@@ -207,12 +220,13 @@ export const createClient = (
     const cursors = new Set<string>();
     let after: string | null = null;
     let total: number | undefined;
-    for (;;) {
+    for (let page = 1; ; page += 1) {
+      const started = performance.now();
       const result: v.InferOutput<typeof DiscussionSearchSchema> = v.parse(
         DiscussionSearchSchema,
         await request("/graphql", {
           query: `query AuthoredDiscussions($query: String!, $after: String) {
-          search(query: $query, type: DISCUSSION, first: 100, after: $after) {
+          search(query: $query, type: DISCUSSION, first: ${pageSize}, after: $after) {
             discussionCount
             pageInfo { hasNextPage endCursor }
             nodes { ... on Discussion { number repository { nameWithOwner visibility } } }
@@ -251,6 +265,17 @@ export const createClient = (
           items.push({ repository_url: name, number: node.number });
         }
       }
+      onPage?.(
+        "discussion",
+        page,
+        Math.max(
+          page + Number(pageInfo.hasNextPage),
+          Math.ceil(total / pageSize),
+        ),
+        keys.size,
+        total,
+        performance.now() - started,
+      );
       if (!pageInfo.hasNextPage) {
         break;
       }

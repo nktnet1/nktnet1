@@ -369,7 +369,7 @@ const discussionPage = (
   });
 
 describe("GitHub issue and discussion searches", () => {
-  it("requests issues of either state without counting PRs or invoking PR progress callbacks", async () => {
+  it("requests issues of either state and reports each issue search page", async () => {
     const fetcher = mockFetch()
       .mockResolvedValueOnce(
         page(
@@ -385,7 +385,10 @@ describe("GitHub issue and discussion searches", () => {
     expect(
       new URL(String(fetcher.mock.calls[0][0])).searchParams.get("q"),
     ).toBe("is:issue is:public author:example -user:example");
-    expect(progress).not.toHaveBeenCalled();
+    expect(progress.mock.calls).toEqual([
+      ["issue", 1, 2, 100, 101, expect.any(Number)],
+      ["issue", 2, 2, 101, 101, expect.any(Number)],
+    ]);
   });
   it("uses authenticated cursor pagination and discards non-public discussions", async () => {
     const fetcher = mockFetch()
@@ -398,11 +401,18 @@ describe("GitHub issue and discussion searches", () => {
         ),
       )
       .mockResolvedValueOnce(discussionPage([discussion(3)], 3));
+    const progress = vi.fn();
     expect(
-      await createClient(fetcher, "token").searchDiscussions("example"),
+      await createClient(fetcher, "token", progress).searchDiscussions(
+        "example",
+      ),
     ).toEqual([
       { repository_url: "other/example", number: 1 },
       { repository_url: "other/example", number: 3 },
+    ]);
+    expect(progress.mock.calls).toEqual([
+      ["discussion", 1, 2, 2, 3, expect.any(Number)],
+      ["discussion", 2, 2, 3, 3, expect.any(Number)],
     ]);
     const [url, options] = fetcher.mock.calls[0];
     expect(url).toBe("https://api.github.com/graphql");
@@ -432,12 +442,22 @@ describe("GitHub issue and discussion searches", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
   it("supports an empty complete discussion search", async () => {
+    const progress = vi.fn();
     expect(
       await createClient(
         mockFetch().mockResolvedValueOnce(discussionPage([])),
         "token",
+        progress,
       ).searchDiscussions("example"),
     ).toEqual([]);
+    expect(progress).toHaveBeenCalledExactlyOnceWith(
+      "discussion",
+      1,
+      1,
+      0,
+      0,
+      expect.any(Number),
+    );
   });
   it.each([
     [

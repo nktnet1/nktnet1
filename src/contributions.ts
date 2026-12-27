@@ -230,14 +230,14 @@ export const languageFor = (config: Config, repository: Repository) =>
     ([name]) => name.toLowerCase() === repository.full_name.toLowerCase(),
   )?.[1] ?? repository.language;
 
-const renderDetails = (summary: string, table: string) =>
+const renderDetails = (summary: string, content: string) =>
   [
     "<details>",
     `<summary>${summary}</summary>`,
     "",
     "<br>",
     "",
-    table,
+    content,
     "",
     "</details>",
   ].join("\n");
@@ -288,14 +288,15 @@ const renderActivity = (
     const label = kind === "issues" ? "Issues" : "Discussions";
     return [
       `### ${label}`,
-      renderSummary(
-        rows.length,
-        total,
-        kind === "issues" ? "issue" : "discussion",
-      ),
       renderDetails(
         "View repositories",
         [
+          renderSummary(
+            rows.length,
+            total,
+            kind === "issues" ? "issue" : "discussion",
+          ),
+          "",
           row(["Repository", label, ...badges.map((badge) => badge.heading)]),
           row([":---", "---:", ...badges.map((badge) => badge.alignment)]),
           ...rows.map((repo) =>

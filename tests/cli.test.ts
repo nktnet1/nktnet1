@@ -826,7 +826,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     );
   expect(await run(args("generate"), env, fetcher, io)).toBe(0);
   expect(io.out.mock.calls.flat().join("")).toContain(
-    "### Issues\n\n**2 external repositories** &middot; **2 issues**\n\n<details>\n<summary>View repositories</summary>",
+    "### Issues\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n**2 external repositories** &middot; **2 issues**",
   );
   expect(await readFile(readmePath, "utf8")).toBe(original);
   await expect(
@@ -846,7 +846,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     "**1 external repository** &middot; **1 merged PR**",
   );
   const [prSection, activitySection] = readme.split(
-    "### Issues\n\n**2 external repositories** &middot; **2 issues**\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n",
+    "### Issues\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n**2 external repositories** &middot; **2 issues**",
   );
   expect(prSection).not.toContain("Discussions");
   expect(prSection).not.toContain("Issues");
@@ -857,7 +857,7 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
     "[1](https://github.com/other/example/issues?q=is%3Aissue+author%3Anktnet1)",
   );
   expect(activitySection).toContain(
-    "### Discussions\n\n**2 external repositories** &middot; **2 discussions**\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n",
+    "### Discussions\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n**2 external repositories** &middot; **2 discussions**",
   );
   expect(activitySection).toMatch(
     /\| Repository\s*\|\s*Discussions\s*\|\s*Stars\s*\|\s*Language\s*\|/,
@@ -909,14 +909,22 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
   expect(data.repositories).toHaveLength(1);
   expect(data.repositories[0].mergedPRs).toBe(1);
   expect(fetcher).toHaveBeenCalledTimes(6);
-  expect(logs(io)).toContain("3 repositories with other activity");
+  expect(logs(io)).toContain("Collected 2 repositories with issues");
+  expect(logs(io)).toContain("Collected 2 repositories with discussions");
+  expect(logs(io)).toMatch(
+    /Searching authored issues for nktnet1\n {2}\[1\/1\] 2\/2 issues fetched \(\d+\.\d{2}s\)\n\nSearching authored discussions for nktnet1\n {2}\[1\/1\] 2\/2 discussions fetched \(\d+\.\d{2}s\)/,
+  );
   const offline = vi.fn<typeof fetch>();
   expect(
     await run(args("generate", "--write", "--offline"), env, offline, io),
   ).toBe(0);
   expect(offline).not.toHaveBeenCalled();
-  expect(logs(io)).toContain("issues search");
-  expect(logs(io)).toContain("discussions search");
+  expect(logs(io)).toContain(
+    "Searching authored issues for nktnet1\n  [cache] issues search\n",
+  );
+  expect(logs(io)).toContain(
+    "Searching authored discussions for nktnet1\n  [cache] discussions search\n",
+  );
   expect(await readFile(readmePath, "utf8")).toBe(readme);
   expect(JSON.parse(await readFile(path, "utf8"))).toEqual(data);
 });

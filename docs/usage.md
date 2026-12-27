@@ -62,6 +62,8 @@ APIs and `util.styleText`, with Commander and Valibot.
 
    Progress is written to stderr as search pages and repository metadata are
    fetched, with elapsed times for live search pages and repository requests.
+   When tracking other activity, issues and discussions each have their own
+   search progress and collected repository count.
    Each repository has a heading with its status and an indented line of metrics:
    stars, merged PR count, weighted score and primary language. Reasons are shown for
    exclusions and star exceptions only, with separate markers for secondary,
@@ -313,9 +315,10 @@ public external repositories. Both open and closed items are counted. Comments,
 replies, reviews, and unmerged PRs are not counted. The activity collection honours
 owner and repository exclusions but not the minimum stars or merged PR thresholds,
 so repositories with no merged PRs can appear here. Only public repository details and contribution item numbers are published. The README shows separate, collapsed **Issues** and
-**Discussions** tables with the same summary format as **Pull Requests**: a
-plain heading followed by the external repository count and contribution total.
-Each uses a "View repositories" collapsed summary and linked per-repository counts.
+**Discussions** tables with plain headings and the same totals format as
+**Pull Requests**. Each uses a "View repositories" collapsed summary, with the
+external repository count, contribution total and linked per-repository counts
+inside the details.
 The same `showStars`, `showLanguage` and `languageOverrides` settings apply to all
 three contribution tables, including repositories with no qualifying PRs, without
 additional GitHub API requests. Pull Requests has its own heading, and all
