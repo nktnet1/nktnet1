@@ -5,6 +5,25 @@ type ActivityKind = "issues" | "discussions";
 type ActivityEntry = Omit<Activity[number], "metadata">;
 export type CollectedActivity = (ActivityEntry & { repository: Repository })[];
 
+type ActivityCounts = { issues: number; discussions: number };
+type RequestProgress = { current: number; total: number; name: string };
+export type ActivityRepositoryProgress =
+  | (ActivityCounts & { kind: "skipped"; name: string; reason: string })
+  | (RequestProgress & { kind: "started" })
+  | (RequestProgress & { kind: "failed"; elapsedMs: number })
+  | (RequestProgress &
+      ActivityCounts & {
+        kind: "completed";
+        elapsedMs: number;
+        repository: Repository;
+        reason: string | undefined;
+      });
+
+const activityCounts = (group: ActivityEntry): ActivityCounts => ({
+  issues: group.issues.length,
+  discussions: group.discussions.length,
+});
+
 // Other activity is independent of PR thresholds, rankings and repository tiers.
 export const collectActivity = async (
   config: Config,
@@ -13,25 +32,31 @@ export const collectActivity = async (
     "searchIssues" | "searchDiscussions" | "repository"
   >,
   onSearch?: (kind: ActivityKind) => void,
+  onRepository?: (progress: ActivityRepositoryProgress) => void,
 ): Promise<CollectedActivity> => {
   const owners = new Set(
-    [config.username, ...config.excludeOwners].map((name) =>
-      name.toLowerCase(),
-    ),
+    config.excludeOwners.map((name) => name.toLowerCase()),
   );
   const excluded = new Set(
     config.excludeRepositories.map((name) => name.toLowerCase()),
   );
-  const allowed = (name: string) => {
+  const exclusionReason = (name: string) => {
     const key = name.toLowerCase();
-    return !owners.has(key.split("/")[0]) && !excluded.has(key);
+    const owner = key.split("/")[0];
+    if (owner === config.username.toLowerCase()) {
+      return "own repository";
+    }
+    if (owners.has(owner)) {
+      return "excluded owner";
+    }
+    if (excluded.has(key)) {
+      return "excluded repository";
+    }
+    return undefined;
   };
   const groups = new Map<string, ActivityEntry>();
   const add = (items: PullRequest[], kind: ActivityKind) => {
     for (const { repository_url: name, number } of items) {
-      if (!allowed(name)) {
-        continue;
-      }
       const key = name.toLowerCase();
       const group = groups.get(key) ?? { name, issues: [], discussions: [] };
       group[kind].push(number);
@@ -45,13 +70,49 @@ export const collectActivity = async (
 
   // Recheck visibility and exclusions after resolving renamed repositories.
   const canonical = new Map<string, CollectedActivity[number]>();
-  for (const group of groups.values()) {
-    const repo = await client.repository(group.name);
-    if (
-      repo.private ||
-      repo.visibility !== "public" ||
-      !allowed(repo.full_name)
-    ) {
+  const candidates = [...groups.values()].filter((group) => {
+    const reason = exclusionReason(group.name);
+    if (reason === undefined) {
+      return true;
+    }
+    onRepository?.({
+      kind: "skipped",
+      name: group.name,
+      reason,
+      ...activityCounts(group),
+    });
+    return false;
+  });
+  for (const [index, group] of candidates.entries()) {
+    const progress = {
+      current: index + 1,
+      total: candidates.length,
+      name: group.name,
+    };
+    onRepository?.({ kind: "started", ...progress });
+    const started = performance.now();
+    const repo = await client.repository(group.name).catch((error: unknown) => {
+      onRepository?.({
+        kind: "failed",
+        ...progress,
+        elapsedMs: performance.now() - started,
+      });
+      throw error;
+    });
+    const elapsedMs = performance.now() - started;
+    const reason =
+      repo.private || repo.visibility !== "public"
+        ? "not public"
+        : exclusionReason(repo.full_name);
+    if (reason !== undefined) {
+      onRepository?.({
+        kind: "completed",
+        ...progress,
+        elapsedMs,
+        repository: repo,
+        reason,
+        ...activityCounts(group),
+      });
       continue;
     }
     const key = repo.full_name.toLowerCase();
@@ -68,6 +129,14 @@ export const collectActivity = async (
       ...new Set([...existing.discussions, ...group.discussions]),
     ].sort((a, b) => b - a);
     canonical.set(key, existing);
+    onRepository?.({
+      kind: "completed",
+      ...progress,
+      elapsedMs,
+      repository: repo,
+      reason,
+      ...activityCounts(existing),
+    });
   }
   return [...canonical.values()].sort(
     (a, b) =>

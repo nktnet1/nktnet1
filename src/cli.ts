@@ -4,7 +4,7 @@ import { Command, CommanderError } from "commander";
 import * as v from "valibot";
 import { collectActivity } from "./activity.ts";
 import { cacheClient, reuseRepositoryRequests } from "./cache.ts";
-import { collect, render } from "./contributions.ts";
+import { collect, languageFor, render } from "./contributions.ts";
 import { createClient } from "./github.ts";
 import { languageStyle } from "./languages.ts";
 import { createProfile, PROFILE_FILENAME, writeProfile } from "./profile.ts";
@@ -33,6 +33,11 @@ const metric = (
   value: string,
   format: Parameters<typeof styleText>[0] = "cyan",
 ) => `${colour("gray", `${label}:`)} ${colour(format, value)}`;
+
+const terminalLanguage = (language: string | null) =>
+  language === null
+    ? "none"
+    : stripVTControlCharacters(language).replace(/\s+/g, " ").trim();
 
 export const run = async (
   argv: string[],
@@ -207,12 +212,7 @@ export const run = async (
                 progress.canonicalName !== progress.name
                   ? ` ${colour("gray", "->")} ${colour("bold", progress.canonicalName)}`
                   : "";
-              const language =
-                progress.language === null
-                  ? "none"
-                  : stripVTControlCharacters(progress.language)
-                      .replace(/\s+/g, " ")
-                      .trim();
+              const language = terminalLanguage(progress.language);
               const details = [
                 metric("stars", count.format(progress.stars)),
                 metric("PRs", count.format(progress.mergedPRs)),
@@ -244,9 +244,68 @@ export const run = async (
         }
         let activity: Awaited<ReturnType<typeof collectActivity>> | undefined;
         if (config.trackActivity) {
-          activity = await collectActivity(config, shared, (kind) => {
-            stage("Searching", `authored ${kind} for ${config.username}`);
-          });
+          activity = await collectActivity(
+            config,
+            shared,
+            (kind) => {
+              stage("Searching", `authored ${kind} for ${config.username}`);
+            },
+            (progress) => {
+              switch (progress.kind) {
+                case "skipped":
+                  step(
+                    "[skip]",
+                    `${colour("bold", progress.name)}${separator}${colour("yellow", "Excluded")} ${colour("gray", `(${progress.reason}, metadata skipped)`)}\n    ${metric("issues", count.format(progress.issues))}${separator}${metric("discussions", count.format(progress.discussions))}\n`,
+                  );
+                  break;
+                case "started":
+                  repositoryCacheHit = false;
+                  if (progress.current === 1) {
+                    stage(
+                      "Fetching",
+                      `activity metadata for ${progress.total} repositories`,
+                    );
+                  }
+                  step(
+                    position(progress.current, progress.total),
+                    colour("bold", progress.name),
+                  );
+                  break;
+                case "failed":
+                  io.err(
+                    ` ${timing(progress.elapsedMs)}${separator}${colour("red", "Failed")}\n`,
+                  );
+                  break;
+                case "completed": {
+                  const { repository, reason } = progress;
+                  const status =
+                    reason === undefined
+                      ? colour("green", "Included")
+                      : `${colour("yellow", "Excluded")} ${colour("gray", `(${reason})`)}`;
+                  const alias =
+                    repository.full_name !== progress.name
+                      ? ` ${colour("gray", "->")} ${colour("bold", repository.full_name)}`
+                      : "";
+                  const language = terminalLanguage(
+                    languageFor(config, repository),
+                  );
+                  const details = [
+                    metric("stars", count.format(repository.stargazers_count)),
+                    metric("issues", count.format(progress.issues)),
+                    metric("discussions", count.format(progress.discussions)),
+                    metric("lang", language, languageStyle(language).terminal),
+                  ];
+                  const request = repositoryCacheHit
+                    ? colour("gray", "[cache]")
+                    : timing(progress.elapsedMs);
+                  io.err(
+                    `${alias} ${request}${separator}${status}\n    ${details.join(separator)}\n`,
+                  );
+                  break;
+                }
+              }
+            },
+          );
           for (const kind of ["issues", "discussions"] as const) {
             const repositories = activity.filter(
               (repo) => repo[kind].length > 0,

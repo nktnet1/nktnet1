@@ -107,6 +107,32 @@ describe("Other activity collection", () => {
     expect(client.repository).not.toHaveBeenCalledWith("other/Skip");
     expect(client.repository).not.toHaveBeenCalledWith("OTHER/beta");
   });
+  it("emits failed repository progress and propagates the original error", async () => {
+    const error = new Error("metadata failed");
+    const client = {
+      searchIssues: vi.fn().mockResolvedValue([item("other/repo", 1)]),
+      searchDiscussions: vi.fn().mockResolvedValue([]),
+      repository: vi.fn().mockRejectedValue(error),
+    };
+    const config = v.parse(ConfigSchema, { username: "example" });
+    const onRepository = vi.fn();
+    await expect(
+      collectActivity(config, client, undefined, onRepository),
+    ).rejects.toBe(error);
+    expect(onRepository.mock.calls).toEqual([
+      [{ kind: "started", name: "other/repo", current: 1, total: 1 }],
+      [
+        {
+          kind: "failed",
+          name: "other/repo",
+          current: 1,
+          total: 1,
+          elapsedMs: expect.any(Number),
+        },
+      ],
+    ]);
+    await expect(collectActivity(config, client)).rejects.toBe(error);
+  });
   it("returns an empty list only after successful empty searches", async () => {
     const client = {
       searchIssues: vi.fn().mockResolvedValue([]),

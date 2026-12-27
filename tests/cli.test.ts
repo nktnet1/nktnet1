@@ -797,8 +797,16 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
         },
       }),
     )
-    .mockResolvedValueOnce(
-      Response.json({
+    .mockImplementationOnce(async () => {
+      expect(logs(io)).toContain(
+        "Fetching activity metadata for 3 repositories",
+      );
+      expect(logs(io)).toContain(
+        "  [1/3] other/example [cache] | Included\n    stars: 10 | issues: 1 | discussions: 1 | lang: TypeScript\n",
+      );
+      expect(logs(io)).toContain("  [2/3] other/issue-only");
+      expect(logs(io)).not.toContain("  [3/3] other/discussion-only");
+      return Response.json({
         full_name: "other/issue-only",
         private: false,
         visibility: "public",
@@ -811,10 +819,14 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
         forks_count: 5,
         archived: false,
         pushed_at: "2026-01-02T03:04:05Z",
-      }),
-    )
-    .mockResolvedValueOnce(
-      Response.json({
+      });
+    })
+    .mockImplementationOnce(async () => {
+      expect(logs(io)).toMatch(
+        / {2}\[2\/3\] other\/issue-only \(\d+\.\d{2}s\) \| Included\n {4}stars: 0 \| issues: 1 \| discussions: 0 \| lang: Rust\n/,
+      );
+      expect(logs(io)).toContain("  [3/3] other/discussion-only");
+      return Response.json({
         full_name: "other/discussion-only",
         private: false,
         visibility: "public",
@@ -822,9 +834,12 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
         language: "Go",
         description: null,
         topics: [],
-      }),
-    );
+      });
+    });
   expect(await run(args("generate"), env, fetcher, io)).toBe(0);
+  expect(logs(io)).toMatch(
+    / {2}\[3\/3\] other\/discussion-only \(\d+\.\d{2}s\) \| Included\n {4}stars: 42 \| issues: 0 \| discussions: 1 \| lang: Go\n/,
+  );
   expect(io.out.mock.calls.flat().join("")).toContain(
     "### Issues\n\n<details>\n<summary>View repositories</summary>\n\n<br>\n\n**2 external repositories** &middot; **2 issues**",
   );
@@ -924,6 +939,10 @@ it("writes a collapsed activity table and separate snapshot, and reuses them off
   );
   expect(logs(io)).toContain(
     "Searching authored discussions for nktnet1\n  [cache] discussions search\n",
+  );
+  expect(logs(io)).toContain("  [2/3] other/issue-only [cache] | Included\n");
+  expect(logs(io)).toContain(
+    "  [3/3] other/discussion-only [cache] | Included\n",
   );
   expect(await readFile(readmePath, "utf8")).toBe(readme);
   expect(JSON.parse(await readFile(path, "utf8"))).toEqual(data);
@@ -1060,6 +1079,61 @@ it.each([
     ]);
   },
 );
+
+it("logs skipped, renamed and failed activity repository metadata requests", async () => {
+  await writeFile(
+    configPath,
+    JSON.stringify({
+      username: "nktnet1",
+      trackActivity: true,
+      excludeOwners: ["skiporg"],
+    }),
+  );
+  const io = output();
+  const fetcher = fetchFixture()
+    .mockResolvedValueOnce(
+      Response.json({
+        total_count: 3,
+        incomplete_results: false,
+        items: ["skiporg/repo", "old/alias", "other/failure"].map((name) => ({
+          repository_url: `https://api.github.com/repos/${name}`,
+          number: 1,
+        })),
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        data: {
+          search: {
+            discussionCount: 0,
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: [],
+          },
+        },
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        ...(await metadata().json()),
+        full_name: "skiporg/canonical",
+      }),
+    )
+    .mockResolvedValueOnce(new Response("not found", { status: 404 }));
+  expect(await run(args("generate"), { GH_TOKEN: "token" }, fetcher, io)).toBe(
+    1,
+  );
+  expect(logs(io)).toContain(
+    "  [skip] skiporg/repo | Excluded (excluded owner, metadata skipped)\n    issues: 1 | discussions: 0\n",
+  );
+  expect(logs(io)).toMatch(
+    / {2}\[1\/2\] old\/alias -> skiporg\/canonical \(\d+\.\d{2}s\) \| Excluded \(excluded owner\)\n/,
+  );
+  expect(logs(io)).toMatch(
+    / {2}\[2\/2\] other\/failure \(\d+\.\d{2}s\) \| Failed\n/,
+  );
+  expect(fetcher).toHaveBeenCalledTimes(6);
+  expect(io.out).not.toHaveBeenCalled();
+});
 
 it("does not overwrite either artifact when activity collection fails", async () => {
   await writeFile(
