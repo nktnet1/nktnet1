@@ -108,7 +108,7 @@ describe("Static contribution site", () => {
       .element(page.getByRole("columnheader", { name: "Language" }))
       .toBeVisible();
     const links = Array.from(document.querySelectorAll("main a"));
-    expect(links).toHaveLength(13);
+    expect(links).toHaveLength(14);
     for (const link of links) {
       expect(link.getAttribute("target")).toBe("_blank");
       expect(link.getAttribute("rel")).toBe("noopener noreferrer");
@@ -849,6 +849,48 @@ describe("Static contribution site", () => {
       .click();
     await expect.element(page.getByText(label, { exact: true })).toBeVisible();
   });
+  it.each([320, 768, 1280])(
+    "shows an accessible GitHub icon to the left of the theme control at %ipx",
+    async (width) => {
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(width, 600);
+      try {
+        await render(
+          <NuqsTestingAdapter hasMemory>
+            <App profile={profile} />
+          </NuqsTestingAdapter>,
+        );
+        const github = page.getByRole("link", { name: "GitHub profile" });
+        const theme = page.getByRole("button", { name: "Theme", exact: true });
+        await expect.element(github).toBeVisible();
+        await expect
+          .element(github)
+          .toHaveAttribute("href", "https://github.com/nktnet1");
+        await expect.element(github).toHaveAttribute("target", "_blank");
+        await expect
+          .element(github)
+          .toHaveAttribute("rel", "noopener noreferrer");
+        await expect.element(github).toHaveTextContent("GitHub profile");
+        expect(
+          github.element().querySelector("svg")?.getAttribute("aria-hidden"),
+        ).toBe("true");
+        expect(github.element().nextElementSibling).toBe(theme.element());
+        const githubBounds = github.element().getBoundingClientRect();
+        const themeBounds = theme.element().getBoundingClientRect();
+        expect(githubBounds.right).toBeLessThan(themeBounds.left);
+        expect(githubBounds.top).toBeCloseTo(themeBounds.top);
+        expect(githubBounds.width).toBeCloseTo(themeBounds.width);
+        expect(githubBounds.height).toBeCloseTo(themeBounds.height);
+        expect(themeBounds.right).toBeLessThanOrEqual(width);
+        github.element().focus();
+        await expect.element(github).toHaveFocus();
+        await userEvent.keyboard("{Tab}");
+        await expect.element(theme).toHaveFocus();
+      } finally {
+        await page.viewport(innerWidth, innerHeight);
+      }
+    },
+  );
   it("uses an icon-only theme dropdown and persists the selected mode", async () => {
     const view = await render(
       <NuqsTestingAdapter hasMemory>
