@@ -891,6 +891,81 @@ describe("Static contribution site", () => {
       }
     },
   );
+  it.each([320, 768, 1280])(
+    "keeps header tooltips inside the viewport at %ipx",
+    async (width) => {
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(width, 600);
+      try {
+        await render(
+          <NuqsTestingAdapter hasMemory>
+            <App profile={profile} />
+          </NuqsTestingAdapter>,
+        );
+        const github = page.getByRole("link", { name: "GitHub profile" });
+        const theme = page.getByRole("button", { name: "Theme", exact: true });
+        for (const [trigger, label] of [
+          [github, "GitHub profile"],
+          [theme, "Theme: system"],
+        ] as const) {
+          await expect.element(trigger).not.toHaveAttribute("title");
+          await trigger.hover();
+          await expect
+            .element(page.getByRole("tooltip", { name: label }))
+            .toBeInTheDocument();
+          await expect.element(trigger).toHaveAccessibleDescription(label);
+          await expect
+            .poll(() => {
+              // Radix provides a visually hidden accessible copy; measure the
+              // visible content, not the element with role="tooltip".
+              const tooltip = document.querySelector(
+                '[data-slot="tooltip-content"]',
+              );
+              if (!tooltip) {
+                return false;
+              }
+              const bounds = tooltip.getBoundingClientRect();
+              return (
+                bounds.width > 0 &&
+                bounds.left >= 12 &&
+                bounds.right <= document.documentElement.clientWidth - 12 &&
+                bounds.top >= 12 &&
+                bounds.bottom <= window.innerHeight - 12
+              );
+            })
+            .toBe(true);
+          expect(
+            document.querySelector('main [data-slot="tooltip-content"]'),
+          ).toBeNull();
+          await userEvent.keyboard("{Escape}");
+          await expect
+            .element(page.getByRole("tooltip"))
+            .not.toBeInTheDocument();
+          await page
+            .getByRole("heading", { name: "External Contributions" })
+            .hover();
+        }
+        github.element().focus();
+        await expect
+          .element(github)
+          .toHaveAccessibleDescription("GitHub profile");
+        await userEvent.keyboard("{Tab}");
+        await expect.element(theme).toHaveFocus();
+        await expect
+          .element(theme)
+          .toHaveAccessibleDescription("Theme: system");
+        await userEvent.keyboard("{Enter}");
+        await expect.element(page.getByRole("menu")).toBeVisible();
+        await expect.element(page.getByRole("tooltip")).not.toBeInTheDocument();
+        await page
+          .getByRole("menuitemradio", { name: "Dark", exact: true })
+          .click();
+        expect(document.documentElement.dataset.theme).toBe("dark");
+      } finally {
+        await page.viewport(innerWidth, innerHeight);
+      }
+    },
+  );
   it("uses an icon-only theme dropdown and persists the selected mode", async () => {
     const view = await render(
       <NuqsTestingAdapter hasMemory>
@@ -904,7 +979,9 @@ describe("Static contribution site", () => {
         .getByRole("menuitemradio", { name: label, exact: true })
         .click();
     };
-    await expect.element(trigger).toHaveAttribute("title", "Theme: system");
+    await expect.element(trigger).not.toHaveAttribute("title");
+    trigger.element().focus();
+    await expect.element(trigger).toHaveAccessibleDescription("Theme: system");
     await expect.element(trigger).toHaveTextContent("");
     await chooseTheme("Dark");
     expect(document.documentElement.dataset.theme).toBe("dark");
@@ -915,7 +992,8 @@ describe("Static contribution site", () => {
         <App profile={profile} />
       </NuqsTestingAdapter>,
     );
-    await expect.element(trigger).toHaveAttribute("title", "Theme: dark");
+    trigger.element().focus();
+    await expect.element(trigger).toHaveAccessibleDescription("Theme: dark");
     await chooseTheme("Light");
     expect(document.documentElement.dataset.theme).toBe("light");
     await chooseTheme("System");

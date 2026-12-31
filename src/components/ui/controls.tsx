@@ -6,6 +6,7 @@ import {
   DropdownMenu,
   Popover as PopoverPrimitive,
   Tabs as TabsPrimitive,
+  Tooltip as TooltipPrimitive,
 } from "radix-ui";
 import type { ComponentProps } from "react";
 import { twMerge } from "tailwind-merge";
@@ -46,6 +47,29 @@ export const Input = ({ className, ...props }: ComponentProps<"input">) => (
     )}
     {...props}
   />
+);
+
+export const TooltipProvider = TooltipPrimitive.Provider;
+export const Tooltip = TooltipPrimitive.Root;
+export const TooltipTrigger = TooltipPrimitive.Trigger;
+export const TooltipContent = ({
+  className,
+  ...props
+}: ComponentProps<typeof TooltipPrimitive.Content>) => (
+  <TooltipPrimitive.Portal>
+    <TooltipPrimitive.Content
+      data-slot="tooltip-content"
+      side="bottom"
+      sideOffset={8}
+      align="end"
+      collisionPadding={12}
+      className={cn(
+        "z-50 max-w-(--radix-tooltip-content-available-width) rounded-md border border-line bg-panel px-3 py-1.5 text-sm text-ink shadow-md [overflow-wrap:anywhere]",
+        className,
+      )}
+      {...props}
+    />
+  </TooltipPrimitive.Portal>
 );
 
 export const Menu = DropdownMenu.Root;
